@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  analyzeProductWithGemini,
   buildProductLookupPayload,
   dataUrlToFile,
   extractProductTitle,
@@ -88,4 +89,74 @@ test("formatProductShareText and dataUrlToFile prepare IM share payload cleanly"
   assert.equal(file.name, "snack.png");
   assert.equal(file.type, "image/png");
   assert.ok(file.size > 0);
+});
+
+test("analyzeProductWithGemini falls back to search-only and flash-lite on 502/grounding failures", async () => {
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    if (calls.length === 1) {
+      return new Response(
+        JSON.stringify({
+          error: "Grounding request failed",
+          code: "GROUNDING_REQUEST_FAILED",
+        }),
+        { status: 502, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (calls.length === 2) {
+      return new Response(
+        JSON.stringify({ error: "Upstream request failed" }),
+        { status: 502, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "【商品介紹】\n測試商品" }] } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const result = await analyzeProductWithGemini({
+    imageDataUrls: ["data:image/jpeg;base64,abc="],
+    tripConfig: { title: "東京", currency: { source: "JPY", target: "TWD" } },
+    apiKey: "server",
+    fetchImpl: fakeFetch,
+  });
+
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].url, /gemini-4-hydrogen/);
+  assert.deepEqual(calls[0].body.tools, [
+    { google_search: {} },
+    { googleMaps: {} },
+  ]);
+  assert.match(calls[1].url, /gemini-4-hydrogen/);
+  assert.deepEqual(calls[1].body.tools, [{ google_search: {} }]);
+  assert.match(calls[2].url, /gemini-flash-lite-latest/);
+  assert.equal(calls[2].body.generationConfig.thinkingConfig, undefined);
+  assert.match(result.text, /測試商品/);
+});
+
+test("analyzeProductWithGemini does not retry on 401 and returns clear Chinese error", async () => {
+  let count = 0;
+  const fakeFetch = async () => {
+    count += 1;
+    return new Response(JSON.stringify({ error: "Login required" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  await assert.rejects(
+    () =>
+      analyzeProductWithGemini({
+        imageDataUrls: ["data:image/jpeg;base64,abc="],
+        tripConfig: { title: "東京", currency: { source: "JPY", target: "TWD" } },
+        apiKey: "server",
+        fetchImpl: fakeFetch,
+      }),
+    /登入已逾時/,
+  );
+  assert.equal(count, 1);
 });

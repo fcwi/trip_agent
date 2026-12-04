@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bus,
   ChevronDown,
@@ -8,6 +8,7 @@ import {
   Plane,
   Ship,
   Star,
+  StopCircle,
   Train,
   Volume2,
 } from "lucide-react";
@@ -19,7 +20,7 @@ import {
   resolveEventCategory,
 } from "../../utils/itineraryHelpers.js";
 import { getEventAttentionBadge } from "../../utils/itineraryWeather.js";
-import { speakText } from "../../utils/speechHelpers.js";
+import { speakText, stopSpeaking } from "../../utils/speechHelpers.js";
 
 const TRANSPORT_ICON_MATCHERS = [
   [/飛機|航班|航空|機場/, Plane],
@@ -52,6 +53,31 @@ export default function TimelineEvent({
     : null;
   const attentionBadge = getEventAttentionBadge(event);
   const detailsId = `event-details-${dayIndex}-${eventIndex}`;
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechHint, setSpeechHint] = useState("");
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  const handleToggleSpeak = () => {
+    if (isSpeaking) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      return;
+    }
+    setSpeechHint("");
+    const text = [event.time, event.title, event.desc].filter(Boolean).join("。");
+    const started = speakText(text, {
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onError: () => {
+        setIsSpeaking(false);
+        setSpeechHint("此裝置目前無法播放語音");
+      },
+    });
+    if (!started) {
+      setSpeechHint("此裝置目前不支援語音朗讀");
+    }
+  };
   return (
     <li
       className={`travel-timeline-event ${isTransport ? "travel-timeline-event--transport" : ""}`}
@@ -112,7 +138,7 @@ export default function TimelineEvent({
               {event.transport.duration}
             </span>
           )}
-          {attentionBadge && (
+          {viewMode !== "kids" && attentionBadge && (
             <span
               className={`journal-attention-badge journal-attention-badge--${attentionBadge.kind}`}
             >
@@ -149,7 +175,7 @@ export default function TimelineEvent({
               </a>
             ))}
         </div>
-        {event.locationProvisional && (
+        {viewMode !== "kids" && event.locationProvisional && (
           <p className="travel-muted">暫定飯店，依出發通知調整</p>
         )}
         {!isTransport && event.desc && (
@@ -214,36 +240,47 @@ export default function TimelineEvent({
           )}
         </div>
         {viewMode === "kids" && (
-          <div className="kids-event-actions">
-            {typeof onToggleStamp === "function" && (
+          <>
+            <div className="kids-event-actions">
+              {typeof onToggleStamp === "function" && (
+                <button
+                  type="button"
+                  className="kids-stamp-btn"
+                  aria-pressed={Boolean(isStamped)}
+                  onClick={() => onToggleStamp(dayIndex, eventIndex)}
+                >
+                  <Star
+                    aria-hidden="true"
+                    className={`h-4 w-4 ${isStamped ? "fill-current" : ""}`}
+                  />
+                  <span>{isStamped ? "已蓋章！" : "蓋章打卡"}</span>
+                </button>
+              )}
               <button
                 type="button"
-                className="kids-stamp-btn"
-                aria-pressed={Boolean(isStamped)}
-                onClick={() => onToggleStamp(dayIndex, eventIndex)}
+                className="kids-speak-btn"
+                aria-pressed={isSpeaking}
+                onClick={handleToggleSpeak}
               >
-                <Star
-                  aria-hidden="true"
-                  className={`h-4 w-4 ${isStamped ? "fill-current" : ""}`}
-                />
-                <span>{isStamped ? "已蓋章打卡！" : "蓋章打卡"}</span>
+                {isSpeaking ? (
+                  <>
+                    <StopCircle aria-hidden="true" className="h-4 w-4" />
+                    <span>停止朗讀</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 aria-hidden="true" className="h-4 w-4" />
+                    <span>唸給我聽</span>
+                  </>
+                )}
               </button>
+            </div>
+            {speechHint && (
+              <p role="status" className="mt-1.5 text-xs font-bold text-sky-700 dark:text-sky-300">
+                {speechHint}
+              </p>
             )}
-            <button
-              type="button"
-              className="kids-speak-btn"
-              onClick={() =>
-                speakText(
-                  [event.time, event.title, event.desc]
-                    .filter(Boolean)
-                    .join("。"),
-                )
-              }
-            >
-              <Volume2 aria-hidden="true" className="h-4 w-4" />
-              <span>唸給我聽</span>
-            </button>
-          </div>
+          </>
         )}
       </article>
       {event.nextTransit && (

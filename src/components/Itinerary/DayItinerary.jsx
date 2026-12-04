@@ -554,17 +554,6 @@ export default function DayItinerary({
             <h2 id="day-route-heading" ref={routeHeadingRef} tabIndex={-1}>
               當日路線
             </h2>
-            {viewMode === "senior" && typeof onShareLocation === "function" && (
-              <button
-                type="button"
-                disabled={isSharing}
-                onClick={onShareLocation}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white"
-              >
-                <LocateFixed aria-hidden="true" className="h-4 w-4" />
-                <span>{isSharing ? "分享中…" : "分享我的位置"}</span>
-              </button>
-            )}
           </div>
           {day.routeInfo?.summary && (
             <p className="travel-muted">{day.routeInfo.summary}</p>

@@ -214,38 +214,40 @@ const AIPanel = ({
                 </button>
               </div>
 
-              <div className="journal-ai-actions flex items-center gap-1">
-                <button
-                  onClick={() => setShowAiSearch(!showAiSearch)}
-                  className={`p-1.5 rounded-lg border backdrop-blur-md transition-all duration-300 active:scale-95 hover:scale-105 ${
-                    showAiSearch
-                      ? isDarkMode
-                        ? "bg-sky-600/90 border-sky-500/60 text-white ring-1 ring-sky-400/30 shadow-md"
-                        : "bg-sky-500/90 border-sky-400/60 text-white ring-1 ring-sky-300/30 shadow-md"
-                      : isDarkMode
-                        ? "bg-neutral-800/60 border-white/10 text-neutral-400 hover:text-sky-400 hover:bg-neutral-700/80 hover:border-sky-500/50 ring-1 ring-white/5"
-                        : "bg-white/70 border-white/40 text-stone-500 hover:text-sky-600 hover:bg-white/90 hover:border-sky-400/50 ring-1 ring-black/5"
-                  }`}
-                  title="搜尋對話"
-                  aria-label="搜尋對話"
-                  aria-expanded={showAiSearch}
-                  aria-controls="ai-search-panel"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={handleClearChat}
-                  className={`p-1.5 rounded-lg border backdrop-blur-md transition-all duration-300 active:scale-95 hover:scale-105 ${
-                    isDarkMode
-                      ? "bg-neutral-800/60 border-white/10 text-neutral-400 hover:text-red-400 hover:bg-neutral-700/80 hover:border-red-500/50 ring-1 ring-white/5"
-                      : "bg-white/70 border-white/40 text-stone-500 hover:text-red-600 hover:bg-white/90 hover:border-red-400/50 ring-1 ring-black/5"
-                  }`}
-                  title="清除聊天紀錄"
-                  aria-label="清除聊天紀錄"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {viewMode !== "senior" && (
+                <div className="journal-ai-actions flex items-center gap-1">
+                  <button
+                    onClick={() => setShowAiSearch(!showAiSearch)}
+                    className={`p-1.5 rounded-lg border backdrop-blur-md transition-all duration-300 active:scale-95 hover:scale-105 ${
+                      showAiSearch
+                        ? isDarkMode
+                          ? "bg-sky-600/90 border-sky-500/60 text-white ring-1 ring-sky-400/30 shadow-md"
+                          : "bg-sky-500/90 border-sky-400/60 text-white ring-1 ring-sky-300/30 shadow-md"
+                        : isDarkMode
+                          ? "bg-neutral-800/60 border-white/10 text-neutral-400 hover:text-sky-400 hover:bg-neutral-700/80 hover:border-sky-500/50 ring-1 ring-white/5"
+                          : "bg-white/70 border-white/40 text-stone-500 hover:text-sky-600 hover:bg-white/90 hover:border-sky-400/50 ring-1 ring-black/5"
+                    }`}
+                    title="搜尋對話"
+                    aria-label="搜尋對話"
+                    aria-expanded={showAiSearch}
+                    aria-controls="ai-search-panel"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={handleClearChat}
+                    className={`p-1.5 rounded-lg border backdrop-blur-md transition-all duration-300 active:scale-95 hover:scale-105 ${
+                      isDarkMode
+                        ? "bg-neutral-800/60 border-white/10 text-neutral-400 hover:text-red-400 hover:bg-neutral-700/80 hover:border-red-500/50 ring-1 ring-white/5"
+                        : "bg-white/70 border-white/40 text-stone-500 hover:text-red-600 hover:bg-white/90 hover:border-red-400/50 ring-1 ring-black/5"
+                    }`}
+                    title="清除聊天紀錄"
+                    aria-label="清除聊天紀錄"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -392,31 +394,33 @@ const AIPanel = ({
           />
         </Suspense>
 
-        {/* 快速建議問題：根據當前模式動態切換 */}
-        <div
-          className={`journal-ai-suggestions horizontal-scroll-fade scrollbar-hide flex snap-x snap-mandatory gap-2.5 overflow-x-auto border-t px-5 py-3 backdrop-blur-xl transition-colors duration-300 ${isDarkMode ? "bg-black/15 border-white/20 ring-1 ring-white/5" : "bg-[#F9F9F6]/70 border-stone-200/60 ring-1 ring-black/5"}`}
-        >
-          {(aiMode === "translate"
-            ? tripConfig.translationQuestions || [
-                "翻譯「謝謝」",
-                "翻譯「廁所在哪」",
-                "翻譯「多少錢」",
-                "翻譯「請給我水」",
-              ]
-            : tripConfig.aiQuestions
-          ).map((q, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                setInputMessage(q);
-                document.getElementById("chatMessageInput")?.focus();
-              }}
-              className={`min-h-11 flex-shrink-0 snap-start rounded-full border px-3 py-2 text-xs backdrop-blur-md transition-[background-color,color,box-shadow,transform] duration-300 hover:scale-105 active:scale-95 ${isDarkMode ? "bg-neutral-700/60 hover:bg-neutral-600/80 text-neutral-300 hover:text-sky-200 border-white/10 ring-1 ring-white/5 shadow-md" : "bg-white/80 hover:bg-white/95 text-stone-600 hover:text-[#556B2F] border-white/40 ring-1 ring-black/5 shadow-sm hover:shadow-md"}`}
-            >
-              {q}
-            </button>
-          ))}
-        </div>
+        {/* 快速建議問題：根據當前模式動態切換（長輩模式已有大字快捷鍵，隱藏此列小字） */}
+        {viewMode !== "senior" && (
+          <div
+            className={`journal-ai-suggestions horizontal-scroll-fade scrollbar-hide flex snap-x snap-mandatory gap-2.5 overflow-x-auto border-t px-5 py-3 backdrop-blur-xl transition-colors duration-300 ${isDarkMode ? "bg-black/15 border-white/20 ring-1 ring-white/5" : "bg-[#F9F9F6]/70 border-stone-200/60 ring-1 ring-black/5"}`}
+          >
+            {(aiMode === "translate"
+              ? tripConfig.translationQuestions || [
+                  "翻譯「謝謝」",
+                  "翻譯「廁所在哪」",
+                  "翻譯「多少錢」",
+                  "翻譯「請給我水」",
+                ]
+              : tripConfig.aiQuestions
+            ).map((q, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  setInputMessage(q);
+                  document.getElementById("chatMessageInput")?.focus();
+                }}
+                className={`min-h-11 flex-shrink-0 snap-start rounded-full border px-3 py-2 text-xs backdrop-blur-md transition-[background-color,color,box-shadow,transform] duration-300 hover:scale-105 active:scale-95 ${isDarkMode ? "bg-neutral-700/60 hover:bg-neutral-600/80 text-neutral-300 hover:text-sky-200 border-white/10 ring-1 ring-white/5 shadow-md" : "bg-white/80 hover:bg-white/95 text-stone-600 hover:text-[#556B2F] border-white/40 ring-1 ring-black/5 shadow-sm hover:shadow-md"}`}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 長輩模式：常用翻譯大字快捷鍵 */}
         {viewMode === "senior" && (

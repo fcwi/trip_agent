@@ -14,6 +14,7 @@ export default function TripDayIndex({
   kidsStampByDay = null,
 }) {
   const [showSummary, setShowSummary] = useTripViewToggle("day-summary-view");
+  const effectiveShowSummary = viewMode === "kids" ? false : showSummary;
 
   return (
     <section
@@ -25,14 +26,16 @@ export default function TripDayIndex({
     >
       <div className="travel-section-heading">
         <h2 id="trip-days-heading">每日行程</h2>
-        <button
-          type="button"
-          className="journal-view-toggle"
-          aria-pressed={showSummary}
-          onClick={() => setShowSummary(!showSummary)}
-        >
-          跨日總覽
-        </button>
+        {viewMode !== "kids" && (
+          <button
+            type="button"
+            className="journal-view-toggle"
+            aria-pressed={showSummary}
+            onClick={() => setShowSummary(!showSummary)}
+          >
+            跨日總覽
+          </button>
+        )}
       </div>
       <ol>
         {itineraryData.map((day, index) => {
@@ -54,7 +57,7 @@ export default function TripDayIndex({
                 onClick={() => changeDay(index)}
                 aria-label={`開啟${day.day}，${day.date}，${day.title}`}
                 aria-describedby={
-                  showSummary ? `trip-day-summary-${index}` : undefined
+                  effectiveShowSummary ? `trip-day-summary-${index}` : undefined
                 }
               >
                 <span className="travel-day-index__number">
@@ -66,7 +69,7 @@ export default function TripDayIndex({
                 </span>
                 <span className="travel-day-index__content">
                   <strong>{day.title}</strong>
-                  {showSummary ? (
+                  {effectiveShowSummary ? (
                     <span
                       id={`trip-day-summary-${index}`}
                       className="journal-day-summary"

@@ -1,6 +1,5 @@
-import { extractAiReplyText, getModelForTask } from "./aiHelpers.js";
+import { extractAiReplyText, getModelForTask, MODELS } from "./aiHelpers.js";
 import { extractAiGrounding, getGuideGroundingTools } from "./aiGrounding.js";
-import { fetchJson } from "./api.js";
 import { buildGeminiGenerateContentRequest } from "./geminiClient.js";
 import { compressImageDataUrl, parseDataUrl } from "./imageUtils.js";
 
@@ -85,8 +84,79 @@ export const buildProductLookupPayload = ({
   };
 };
 
+const mapProductLookupHttpError = (status, code) => {
+  if (status === 401) return "登入已逾時，請重新解鎖行程後再試";
+  if (status === 413) return "商品照片檔案過大，請重新拍攝或減少張數";
+  if (status === 429) return "查詢次數較頻繁，請稍候幾秒再試";
+  if (code === "GROUNDING_REQUEST_FAILED") {
+    return "商品搜尋服務暫時無法使用，請稍後再試";
+  }
+  return "商品查詢暫時失敗，請稍後再試";
+};
+
+const postProductLookupRequest = async ({
+  url,
+  headers,
+  payload,
+  signal,
+  timeoutMs = 45000,
+  fetchImpl = fetch,
+}) => {
+  const controller = new AbortController();
+  let didTimeout = false;
+  const abortFromParent = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abortFromParent();
+  else signal?.addEventListener("abort", abortFromParent, { once: true });
+
+  const timeoutId =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          didTimeout = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  try {
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (response.ok) return await response.json();
+    const failure = await response.json().catch(() => ({}));
+    const error = new Error(
+      mapProductLookupHttpError(response.status, failure?.code),
+    );
+    error.status = response.status;
+    error.code = failure?.code;
+    error.serverError = failure?.error;
+    throw error;
+  } catch (error) {
+    if (didTimeout) {
+      const timeoutError = new Error("商品查詢回應逾時，請稍後再試");
+      timeoutError.status = 408;
+      throw timeoutError;
+    }
+    throw error;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", abortFromParent);
+  }
+};
+
+const isRetryableProductLookupError = (error) => {
+  if (!error || error.name === "AbortError") return false;
+  if ([400, 401, 403, 404, 413, 429].includes(error.status)) return false;
+  if (error.code === "GROUNDING_REQUEST_FAILED") return true;
+  if (error.status === 502 || error.status === 503 || error.status === 504) {
+    return true;
+  }
+  return false;
+};
+
 /**
- * 執行商品拍照查詢（先壓縮 1~2 張圖片再呼叫 gemini-4-hydrogen + Search/Maps）
+ * 執行商品拍照查詢（先壓縮 1~2 張圖片再呼叫 gemini-4-hydrogen + Search/Maps，失敗時自動降級重試）
  */
 export const analyzeProductWithGemini = async ({
   imageDataUrl,
@@ -98,6 +168,7 @@ export const analyzeProductWithGemini = async ({
   hasLocationPermission,
   apiKey,
   signal,
+  fetchImpl = fetch,
 }) => {
   const rawImages =
     Array.isArray(imageDataUrls) && imageDataUrls.length > 0
@@ -108,7 +179,7 @@ export const analyzeProductWithGemini = async ({
   const compressedImages = await Promise.all(
     rawImages.map((img) => compressImageDataUrl(img, 400).catch(() => img)),
   );
-  const payload = buildProductLookupPayload({
+  const basePayload = buildProductLookupPayload({
     imageDataUrls: compressedImages,
     localPrice,
     note,
@@ -116,24 +187,62 @@ export const analyzeProductWithGemini = async ({
     userWeather,
     hasLocationPermission,
   });
-  const model = getModelForTask("product");
-  const { url, headers } = buildGeminiGenerateContentRequest(model.id, apiKey);
 
-  const data = await fetchJson(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-    signal,
-    timeoutMs: 45000,
-  });
+  const primaryModel = getModelForTask("product");
+  const fallbackModel = MODELS.flashLiteLatest;
+  const searchOnlyPayload = (() => {
+    const rest = { ...basePayload };
+    delete rest.toolConfig;
+    return {
+      ...rest,
+      tools: [{ google_search: {} }],
+    };
+  })();
+  const liteSearchPayload = (() => {
+    const genConfig = { ...searchOnlyPayload.generationConfig };
+    delete genConfig.thinkingConfig;
+    return {
+      ...searchOnlyPayload,
+      generationConfig: genConfig,
+    };
+  })();
 
-  return {
-    text: extractAiReplyText(data),
-    grounding: extractAiGrounding(data),
-    compressedImage: compressedImages[0] || null,
-    compressedImages,
-    modelLabel: model.label,
-  };
+  const attempts = [
+    { model: primaryModel, payload: basePayload },
+    { model: primaryModel, payload: searchOnlyPayload },
+    { model: fallbackModel, payload: liteSearchPayload },
+  ];
+
+  let lastError = null;
+  for (let i = 0; i < attempts.length; i += 1) {
+    const { model, payload } = attempts[i];
+    const { url, headers } = buildGeminiGenerateContentRequest(model.id, apiKey);
+    try {
+      const data = await postProductLookupRequest({
+        url,
+        headers,
+        payload,
+        signal,
+        timeoutMs: 45000,
+        fetchImpl,
+      });
+      return {
+        text: extractAiReplyText(data),
+        grounding: extractAiGrounding(data),
+        compressedImage: compressedImages[0] || null,
+        compressedImages,
+        modelLabel: model.label,
+      };
+    } catch (error) {
+      lastError = error;
+      const hasMoreAttempts = i < attempts.length - 1;
+      if (!hasMoreAttempts || !isRetryableProductLookupError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError || new Error("商品查詢暫時失敗，請稍後再試");
 };
 
 /**

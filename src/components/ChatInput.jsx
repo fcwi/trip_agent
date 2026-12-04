@@ -106,6 +106,24 @@ const ChatInput = ({
           className="hidden"
         />
 
+        {/* 長輩模式：獨立一整排大顆「說話翻譯」按鈕，避免擠壓文字輸入框 */}
+        {viewMode === "senior" && (
+          <button
+            type="button"
+            onClick={() => toggleListening("zh-TW")}
+            aria-pressed={listeningLang === "zh-TW"}
+            aria-label="說話翻譯"
+            className={`mb-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-base font-black transition-all active:scale-[0.99] ${
+              listeningLang === "zh-TW"
+                ? "border-rose-400 bg-rose-600 text-white"
+                : "border-sky-500 bg-sky-600 text-white"
+            }`}
+          >
+            <Mic className="h-5 w-5" />
+            <span>{listeningLang === "zh-TW" ? "聆聽中…點擊停止" : "按這裡說話翻譯"}</span>
+          </button>
+        )}
+
         {/* 輸入控制區域：精確對標記帳頁面 gap-1.5 */}
         <div className="flex items-center gap-1.5">
           {/* 相機按鈕 */}
@@ -124,111 +142,96 @@ const ChatInput = ({
             <Camera className="w-5 h-5" />
           </button>
 
-          {viewMode === "senior" && (
-            <button
-              type="button"
-              onClick={() => toggleListening("zh-TW")}
-              aria-pressed={listeningLang === "zh-TW"}
-              aria-label="說話翻譯"
-              className={`inline-flex min-h-12 items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-sm font-black flex-shrink-0 transition-all active:scale-95 ${
-                listeningLang === "zh-TW"
-                  ? "border-rose-400 bg-rose-600 text-white"
-                  : "border-sky-500 bg-sky-600 text-white"
-              }`}
-            >
-              <Mic className="w-5 h-5" />
-              <span>{listeningLang === "zh-TW" ? "聆聽中" : "說話翻譯"}</span>
-            </button>
-          )}
+          {/* 功能選單按鈕（長輩模式已有大顆說話翻譯鈕，隱藏小選單避免重複） */}
+          {viewMode !== "senior" && (
+            <div className="relative">
+              <button
+                type="button"
+                ref={micButtonRef}
+                onClick={() => setShowActions((current) => !current)}
+                aria-label="選擇語音輸入語言"
+                aria-expanded={showActions}
+                aria-controls="voice-language-menu"
+                className={`p-2.5 rounded-2xl border transition-all flex-shrink-0 active:scale-95 relative
+                  ${
+                    showActions
+                      ? isDarkMode
+                        ? "bg-neutral-700 border-neutral-600 text-white rotate-45"
+                        : "bg-stone-200 border-stone-300 text-stone-600 rotate-45"
+                      : isDarkMode
+                        ? "bg-neutral-800 border-neutral-700 text-neutral-400 hover:text-neutral-200"
+                        : "bg-stone-100 border-stone-200 text-stone-500 hover:text-stone-700"
+                  }`}
+                title="語音輸入選單"
+              >
+                <Mic className="w-5 h-5" />
+              </button>
 
-          {/* 功能選單按鈕 */}
-          <div className="relative">
-            <button
-              type="button"
-              ref={micButtonRef}
-              onClick={() => setShowActions((current) => !current)}
-              aria-label="選擇語音輸入語言"
-              aria-expanded={showActions}
-              aria-controls="voice-language-menu"
-              className={`p-2.5 rounded-2xl border transition-all flex-shrink-0 active:scale-95 relative
-                ${
-                  showActions
-                    ? isDarkMode
-                      ? "bg-neutral-700 border-neutral-600 text-white rotate-45"
-                      : "bg-stone-200 border-stone-300 text-stone-600 rotate-45"
-                    : isDarkMode
-                      ? "bg-neutral-800 border-neutral-700 text-neutral-400 hover:text-neutral-200"
-                      : "bg-stone-100 border-stone-200 text-stone-500 hover:text-stone-700"
-                }`}
-              title="語音輸入選單"
-            >
-              <Mic className="w-5 h-5" />
-            </button>
-
-            {/* 語音按鈕列表 - 使用 Portal 渲染到 body，避免被任何容器遮擋 */}
-            {showActions &&
-              createPortal(
-                <div
-                  id="voice-language-menu"
-                  role="group"
-                  aria-label="語音輸入語言"
-                  style={popupPosition}
-                  className={`fixed flex gap-1.5 animate-fadeInLeft p-1.5 rounded-2xl border shadow-2xl z-[9999] backdrop-blur-2xl
-                ${
-                  isDarkMode
-                    ? "bg-neutral-800/95 border-white/10"
-                    : "bg-white/95 border-stone-200"
-                }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleListening("zh-TW");
-                      setShowActions(false);
-                    }}
-                    className={`px-3 py-2 rounded-xl transition-all border flex-shrink-0 active:scale-95 flex items-center gap-1.5
-                    ${
-                      listeningLang === "zh-TW"
-                        ? "bg-sky-500 text-white border-sky-400"
-                        : isDarkMode
-                          ? "bg-neutral-700 border-neutral-600 text-sky-400"
-                          : "bg-white border-stone-200 text-sky-600 shadow-sm"
-                    }`}
-                    aria-pressed={listeningLang === "zh-TW"}
-                    aria-label="使用繁體中文語音輸入"
+              {/* 語音按鈕列表 - 使用 Portal 渲染到 body，避免被任何容器遮擋 */}
+              {showActions &&
+                createPortal(
+                  <div
+                    id="voice-language-menu"
+                    role="group"
+                    aria-label="語音輸入語言"
+                    style={popupPosition}
+                    className={`fixed flex gap-1.5 animate-fadeInLeft p-1.5 rounded-2xl border shadow-2xl z-[9999] backdrop-blur-2xl
+                  ${
+                    isDarkMode
+                      ? "bg-neutral-800/95 border-white/10"
+                      : "bg-white/95 border-stone-200"
+                  }`}
                   >
-                    <Mic className="w-3.5 h-3.5" />
-                    <span className="font-bold text-xs">中</span>
-                  </button>
-
-                  {tripConfig?.language?.code && (
                     <button
                       type="button"
                       onClick={() => {
-                        toggleListening(tripConfig.language.code);
+                        toggleListening("zh-TW");
                         setShowActions(false);
                       }}
                       className={`px-3 py-2 rounded-xl transition-all border flex-shrink-0 active:scale-95 flex items-center gap-1.5
                       ${
-                        listeningLang === tripConfig.language.code
-                          ? "bg-rose-500 text-white border-rose-400"
+                        listeningLang === "zh-TW"
+                          ? "bg-sky-500 text-white border-sky-400"
                           : isDarkMode
-                            ? "bg-neutral-700 border-neutral-600 text-rose-300"
-                            : "bg-white border-stone-200 text-rose-500 shadow-sm"
+                            ? "bg-neutral-700 border-neutral-600 text-sky-400"
+                            : "bg-white border-stone-200 text-sky-600 shadow-sm"
                       }`}
-                      aria-pressed={listeningLang === tripConfig.language.code}
-                      aria-label={`使用${tripConfig.language.label}語音輸入`}
+                      aria-pressed={listeningLang === "zh-TW"}
+                      aria-label="使用繁體中文語音輸入"
                     >
                       <Mic className="w-3.5 h-3.5" />
-                      <span className="font-bold text-xs">
-                        {tripConfig.language.label}
-                      </span>
+                      <span className="font-bold text-xs">中</span>
                     </button>
-                  )}
-                </div>,
-                document.body,
-              )}
-          </div>
+
+                    {tripConfig?.language?.code && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleListening(tripConfig.language.code);
+                          setShowActions(false);
+                        }}
+                        className={`px-3 py-2 rounded-xl transition-all border flex-shrink-0 active:scale-95 flex items-center gap-1.5
+                        ${
+                          listeningLang === tripConfig.language.code
+                            ? "bg-rose-500 text-white border-rose-400"
+                            : isDarkMode
+                              ? "bg-neutral-700 border-neutral-600 text-rose-300"
+                              : "bg-white border-stone-200 text-rose-500 shadow-sm"
+                        }`}
+                        aria-pressed={listeningLang === tripConfig.language.code}
+                        aria-label={`使用${tripConfig.language.label}語音輸入`}
+                      >
+                        <Mic className="w-3.5 h-3.5" />
+                        <span className="font-bold text-xs">
+                          {tripConfig.language.label}
+                        </span>
+                      </button>
+                    )}
+                  </div>,
+                  document.body,
+                )}
+            </div>
+          )}
 
           {/* 文字輸入框：對標記帳頁面，移除外邊框改用背景色區分 */}
           <div

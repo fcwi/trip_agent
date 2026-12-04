@@ -119,11 +119,6 @@ export default function TripOverview(props) {
         className="travel-overview journal-overview space-y-4"
         data-trip-phase={tripStatus}
       >
-        <ViewModeBar
-          viewMode={viewMode}
-          onRequestModeChange={onRequestModeChange}
-        />
-
         <section
           className="kids-banner-card space-y-3"
           aria-labelledby="kids-adventure-heading"
@@ -294,10 +289,12 @@ export default function TripOverview(props) {
       className="travel-overview journal-overview"
       data-trip-phase={tripStatus}
     >
-      <ViewModeBar
-        viewMode={viewMode}
-        onRequestModeChange={onRequestModeChange}
-      />
+      {viewMode === "standard" && (
+        <ViewModeBar
+          viewMode={viewMode}
+          onRequestModeChange={onRequestModeChange}
+        />
+      )}
 
       {viewMode === "senior" && (
         <div className="senior-action-bar" role="region" aria-label="長輩快速工具">

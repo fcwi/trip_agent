@@ -51,14 +51,14 @@ const TripHeader = ({
           <button
             type="button"
             onClick={() => onRequestModeChange("standard")}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-stone-300 bg-white/90 px-3 py-1.5 text-xs font-bold text-stone-800 shadow-sm dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
+            className="inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-stone-300 bg-white/90 px-3 py-1.5 text-xs font-bold text-stone-800 shadow-sm dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
             aria-label="切回標準模式"
           >
             <RotateCcw aria-hidden="true" className="h-4 w-4" />
-            <span>{viewMode === "kids" ? "小小旅人 · 切回" : "切回標準"}</span>
+            <span>回標準</span>
           </button>
         )}
-        {viewMode !== "kids" && (
+        {viewMode === "standard" && (
           <button
             type="button"
             onClick={onLock}

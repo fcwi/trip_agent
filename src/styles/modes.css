@@ -9,6 +9,11 @@
 /* ==========================================================================
    首頁模式選擇列 (ViewModeBar)
    ========================================================================== */
+.journal-overview > .view-mode-bar,
+.journal-overview > .senior-action-bar {
+  grid-column: 1 / -1;
+}
+
 .view-mode-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -20,7 +25,12 @@
   backdrop-filter: blur(8px);
 }
 
-html.dark .view-mode-bar {
+html.dark .journal-overview > .view-mode-bar,
+.journal-overview > .senior-action-bar {
+  grid-column: 1 / -1;
+}
+
+.view-mode-bar {
   border-color: rgba(255, 255, 255, 0.14);
   background: rgba(24, 24, 27, 0.72);
 }
@@ -157,6 +167,17 @@ html.dark[data-view-mode="senior"] .travel-muted {
   color: #e4e4e7;
 }
 
+html[data-view-mode="senior"] .journal-tonight-hotel__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+html[data-view-mode="senior"] .journal-tonight-hotel__actions > :is(a, button) {
+  width: 100%;
+  justify-content: center;
+}
+
 .senior-action-bar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -232,6 +253,17 @@ html.dark .senior-quick-phrase-chip {
 /* ==========================================================================
    兒童模式 (Kids Mode) — 粉圓體、圓潤童趣卡片、集章與故事互動
    ========================================================================== */
+html[data-view-mode="kids"] .journal-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+html[data-view-mode="kids"] .journal-overview > * {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
 html[data-view-mode="kids"] body {
   font-family:
     "Huninn",
@@ -325,8 +357,8 @@ html.dark .kids-sos-button {
 }
 
 .kids-event-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
@@ -334,12 +366,14 @@ html.dark .kids-sos-button {
 .kids-stamp-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  justify-content: center;
+  gap: 0.4rem;
   min-height: 46px;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 9999px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 800;
+  white-space: nowrap;
   border: 2px solid #f59e0b;
   background: #fffbeb;
   color: #92400e;
@@ -355,12 +389,14 @@ html.dark .kids-sos-button {
 .kids-speak-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  justify-content: center;
+  gap: 0.4rem;
   min-height: 46px;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 9999px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 800;
+  white-space: nowrap;
   border: 2px solid #38bdf8;
   background: #f0f9ff;
   color: #075985;
