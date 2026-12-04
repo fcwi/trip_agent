@@ -10,6 +10,7 @@ const FinanceTab = ({
   apiKey,
   setFullPreviewImage,
   showToast,
+  onOpenProductLookup,
 }) => {
   return (
     <div className="journal-finance-tab journal-finance-page flex-1 animate-fadeIn">
@@ -22,6 +23,7 @@ const FinanceTab = ({
         apiKey={apiKey} // 傳遞 Gemini API Key
         setFullPreviewImage={setFullPreviewImage} // 複用 App.jsx 的圖片預覽遮罩
         showToast={showToast} // 複用 Toast 提示
+        onOpenProductLookup={onOpenProductLookup}
       />
     </div>
   );

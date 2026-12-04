@@ -74,3 +74,31 @@ test("offline amounts without an exchange rate are not presented as a zero conve
   assert.equal(hasRecordedConversion({ amount: 123, targetAmount: 25 }), true);
   assert.equal(hasRecordedConversion({ amount: 123 }), false);
 });
+
+test("mergeFinanceRecords preserves local splitType and completed flags when cloud record omits them", () => {
+  const result = mergeFinanceRecords({
+    cloudRecords: [
+      { id: "10", content: "伴手禮", timestamp: "2026-12-04T01:00:00Z" },
+      { id: "11", content: "待買清單", timestamp: "2026-12-04T02:00:00Z" },
+    ],
+    localRecords: [
+      {
+        id: "10",
+        content: "伴手禮",
+        synced: true,
+        splitType: "personal",
+        timestamp: "2026-12-04T01:00:00Z",
+      },
+      {
+        id: "11",
+        content: "待買清單",
+        synced: true,
+        completed: true,
+        timestamp: "2026-12-04T02:00:00Z",
+      },
+    ],
+  });
+
+  assert.equal(result[0].splitType, "personal");
+  assert.equal(result[1].completed, true);
+});

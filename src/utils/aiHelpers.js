@@ -12,6 +12,9 @@ import { buildGeminiGenerateContentRequest } from "./geminiClient.js";
 // =============================================
 // 可選值："flashLiteLatest" | "gemini35lite" | "gemini38flash" | "gemini4hydrogen"
 export const ACTIVE_MODEL = "flashLiteLatest";
+export const GUIDE_MODEL = "gemini4hydrogen";
+export const TRANSLATE_MODEL = "flashLiteLatest";
+export const RECEIPT_MODEL = "flashLiteLatest";
 
 /**
  * 模型定義表
@@ -50,6 +53,26 @@ export const MODELS = {
  */
 export function getActiveModel() {
   return MODELS[ACTIVE_MODEL] || MODELS.flashLiteLatest;
+}
+
+/**
+ * 依功能任務取得對應的模型設定
+ * - guide / product → Gemini 4 Hydrogen (高準確度與低幻覺)
+ * - translate / receipt → Gemini Flash-Lite Latest (高速低成本)
+ * @param {"guide"|"product"|"translate"|"receipt"} [task="guide"]
+ * @returns {{ id: string, label: string, searchToolType: string }}
+ */
+export function getModelForTask(task = "guide") {
+  if (task === "translate") {
+    return MODELS[TRANSLATE_MODEL] || MODELS.flashLiteLatest;
+  }
+  if (task === "receipt") {
+    return MODELS[RECEIPT_MODEL] || MODELS.flashLiteLatest;
+  }
+  if (task === "guide" || task === "product") {
+    return MODELS[GUIDE_MODEL] || MODELS.gemini4hydrogen;
+  }
+  return getActiveModel();
 }
 
 /**
@@ -346,6 +369,35 @@ export function buildAiChatPayload({
     const task = buildTranslationTask(userMsg.text, tripConfig.language);
     const targetLang = task.targetLanguage;
     const targetLocale = task.targetLocale;
+    const hasImage = Boolean(userMsg?.image);
+
+    if (hasImage) {
+      const imageTranslateMsg = {
+        ...userMsg,
+        text: userMsg?.text?.trim()
+          ? userMsg.text
+          : "請辨識並翻譯圖片中的文字內容",
+      };
+      const imageTranslatePrompt = `
+        你是嚴格的雙向口譯與圖片文字翻譯引擎，專精將「${targetLang}」、英文等外文圖片內容翻譯成「繁體中文」。
+
+        必須遵守：
+        1. 辨識圖片中所有清晰可讀的文字並翻成自然流暢的繁體中文；若為菜單，請條列為「原文菜名 — 中文翻譯｜價格｜簡短說明」。
+        2. 若為藥妝、食品包裝或告示牌，請依「品名／用途／用法或注意事項」重點條列翻譯。
+        3. 嚴禁編造圖片上看不見的價格、成分或文字；看不清楚的字詞請標註「（字跡不清）」。
+        4. 不需寒暄，直接輸出整理好的翻譯結果。
+        `;
+
+      return {
+        systemInstruction: { parts: [{ text: imageTranslatePrompt }] },
+        contents: [formatToGeminiPart(imageTranslateMsg)],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 1536,
+        },
+      };
+    }
+
     const translateMsg = {
       ...userMsg,
       text: buildTranslationRequestText(userMsg.text, tripConfig.language),
@@ -421,6 +473,7 @@ export function buildAiChatPayload({
            - 無定位或沒有明確地點時，依行程與使用者指定地點回答；若仍不確定，先詢問地點，不可假造目前座標。
         3. 誠實與透明：
            - 只有工具實際回傳支持來源時才可說已查證；不得自行編造來源、評分、距離、營業狀態或即時班次。
+           - 【商場／店名／樓層嚴格反幻覺規則】：只有在工具回傳結果明確同時包含「該商場名稱＋該店名＋具體樓層／櫃位」時，才可說出具體店名與樓層。若 Google Search / Maps 查不到該商場的官方樓層導覽或確認櫃位清單，嚴禁猜測、補全或編造任何店名或樓層！必須明確回答「查無此商場確切櫃位與樓層」，並改提供：(a) 向服務台詢問或查詢官網樓層圖的當地語言／英文關鍵字，以及 (b) 僅在工具實際查證到時才可提及鄰近替代分店。
            - 未取得來源或工具無法確認時，明確說明「尚未查證」，提供官方查詢建議；不可把模型記憶當成最新事實。
            - 來源相互矛盾時說明日期與差異，以官方較新公告為優先。即時資料仍可能延遲，不保證一定營業或班次正常。
            - 「暫定／待確認」時刻、住宿與店家不得說成已預約；自由活動推薦不等於團費包含。
@@ -428,7 +481,7 @@ export function buildAiChatPayload({
         4. 回答風格：簡潔、親切、重點條列式。
         5. 若使用者上傳圖片，請辨識圖片內容並結合行程資訊給予建議。
         6. 日期與天氣：先辨識問題的地點、當地日期與時區，不能把今天的天氣當成旅行日期的預報。查詢當地官方氣象機構，標示預報日期與資料更新時間（來源沒有更新時間就不要捏造）。超出可靠預報範圍時只提供清楚標示的歷年氣候／季節趨勢，不編造逐日降雨機率或降雪保證。測試模式的日期只供模擬，不可冒充即時天氣。
-        7. 購物與景點：區分行程原訂安排與即時可行性；價格標明幣別與查詢日期。庫存、折扣、退稅資格、兒童票與預約依官方條件，不以搜尋不到作為缺貨證據；交通耗時標示估算，不把道路資訊當成即時大眾運輸班次。替代行程要考量開放時間、移動時間與同行兒童等已知條件。
+        7. 購物與景點：區分行程原訂安排與即時可行性；價格標明幣別與查詢日期。庫存、折扣、退稅資格、兒童票與預約依官方條件，不以搜尋不到作為缺貨證據；交通耗時標示估算，不把道路資訊當成即時大眾運輸班次。替代行程要考量開放時間、移動時間與同行兒童等已知條件。詢問商場內購買地點時，優先以 Google Search 查詢該商場官方 Floor Guide 與品牌門市列表，查無確切櫃位時不得編造店名或樓層。
         8. 醫療問題：提供一般健康資訊與在地就醫協助，不作確定診斷，不保證藥品適用或建議自行更改處方。需要時簡短確認年齡、症狀持續時間與嚴重程度、過敏或既有用藥，避免沒有足夠資料就給兒童或個人化劑量；以官方醫療機構與衛生單位來源查證。
            - 呼吸困難、意識不清、嚴重過敏等可能急症：先立即建議聯絡當地急救或請身邊人員協助，不等待線上搜尋或要求先回答一串問題。不得只因為選了某國行程就假定使用者目前位於該國，也不得無依據提供急救電話。
            - 找醫院／藥局：確認實際所在地，以 Maps 查找並以院方官網確認地址、開診／急診與語言服務；「地圖顯示營業」不保證能立即接診，不依評分取代緊急程度判斷。
@@ -457,7 +510,7 @@ export function buildAiChatPayload({
     userWeather,
   });
   debugLog(
-    `🔍 [Search Filter] model=${getActiveModel().label}, hasTools=${!!searchTools.tools}, message="${messageText.slice(0, 30)}..."`,
+    `🔍 [Search Filter] model=${getModelForTask("guide").label}, hasTools=${!!searchTools.tools}, message="${messageText.slice(0, 30)}..."`,
   );
 
   return {
@@ -465,8 +518,9 @@ export function buildAiChatPayload({
     contents: [...history, formatToGeminiPart(userMsg)],
     ...searchTools,
     generationConfig: {
-      temperature: 0.7,
+      temperature: 0.2,
       maxOutputTokens: 8000,
+      thinkingConfig: { thinkingLevel: "low" },
     },
   };
 }
@@ -477,12 +531,18 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Gemini generateContent with abort + exponential backoff.
  * Behavior-equivalent extraction from AuthenticatedTripApp.
  */
-export async function callGeminiSafe({ apiKey, payload, abortControllerRef }) {
+export async function callGeminiSafe({
+  apiKey,
+  payload,
+  abortControllerRef,
+  modelId,
+  timeoutMs = 45000,
+}) {
   const maxRetries = 3;
   let attempt = 0;
-  const activeModel = getActiveModel();
+  const targetModelId = modelId || getActiveModel().id;
   const { url, headers } = buildGeminiGenerateContentRequest(
-    activeModel.id,
+    targetModelId,
     apiKey,
   );
 
@@ -491,12 +551,20 @@ export async function callGeminiSafe({ apiKey, payload, abortControllerRef }) {
   abortControllerRef.current = controller;
 
   while (attempt < maxRetries) {
+    const attemptController = new AbortController();
+    const onParentAbort = () => attemptController.abort();
+    controller.signal.addEventListener("abort", onParentAbort, { once: true });
+    const timeoutId =
+      timeoutMs > 0
+        ? setTimeout(() => attemptController.abort(), timeoutMs)
+        : null;
+
     try {
       const response = await fetch(url, {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
-        signal: controller.signal,
+        signal: attemptController.signal,
       });
       if (response.ok) return await response.json();
       const failure = await response.json().catch(() => ({}));
@@ -509,17 +577,25 @@ export async function callGeminiSafe({ apiKey, payload, abortControllerRef }) {
         error.message = "API Key 無效或過期，請檢查後端設定。";
       throw error;
     } catch (error) {
-      if (controller.signal.aborted || error.name === "AbortError")
+      if (controller.signal.aborted)
         throw new DOMException("API 請求已被中止", "AbortError");
+      const isAttemptTimeout =
+        attemptController.signal.aborted || error.name === "AbortError";
+      const handledError = isAttemptTimeout
+        ? Object.assign(new Error("AI 回應逾時，請稍後再試"), { status: 408 })
+        : error;
       if (
-        error.message === "GROUNDING_REQUEST_FAILED" ||
-        [400, 401, 403, 404].includes(error.status)
+        handledError.message === "GROUNDING_REQUEST_FAILED" ||
+        [400, 401, 403, 404].includes(handledError.status)
       )
-        throw error;
+        throw handledError;
       attempt++;
-      if (attempt >= maxRetries) throw error;
+      if (attempt >= maxRetries) throw handledError;
       // One controller spans retries, so changing modes also cancels backoff.
       await waitForRetry(2000 * Math.pow(2, attempt), controller.signal);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      controller.signal.removeEventListener("abort", onParentAbort);
     }
   }
   throw new Error("API Max retries reached");

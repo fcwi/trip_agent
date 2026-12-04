@@ -9,9 +9,12 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  BookmarkPlus,
+  BookmarkCheck,
 } from "lucide-react";
 
 const ChatMessageList = ({
+  aiMode,
   messages,
   isDarkMode,
   theme,
@@ -26,6 +29,8 @@ const ChatMessageList = ({
   expandedMessages = {},
   toggleMessageExpand,
   messageRefs = { current: [] },
+  onSaveToNote,
+  savedNoteIds = {},
 }) => {
   const [bigDisplayText, setBigDisplayText] = useState("");
   // 根據主題配置定義聊天氣泡顏色
@@ -175,6 +180,70 @@ const ChatMessageList = ({
                     {msg.role === "model" && (
                       <GroundingSources grounding={msg.grounding} />
                     )}
+                    {aiMode === "translate" &&
+                      msg.role === "model" &&
+                      msg.text &&
+                      !msg.retryUserMessageId &&
+                      !String(msg.id || "").startsWith("welcome_") &&
+                      !String(msg.id || "").startsWith("model_error_") && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSpeak(msg.text)}
+                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ${
+                              isDarkMode
+                                ? "border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+                                : "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                            }`}
+                          >
+                            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            唸出來
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBigDisplayText(msg.text)}
+                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ${
+                              isDarkMode
+                                ? "border-white/15 bg-white/10 text-neutral-100 hover:bg-white/15"
+                                : "border-stone-300 bg-stone-100 text-stone-700 hover:bg-stone-200"
+                            }`}
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            放大給對方看
+                          </button>
+                        </div>
+                      )}
+                    {onSaveToNote &&
+                      msg.role === "model" &&
+                      msg.text &&
+                      !msg.retryUserMessageId &&
+                      !String(msg.id || "").startsWith("welcome_") &&
+                      !String(msg.id || "").startsWith("model_error_") && (
+                        <button
+                          type="button"
+                          onClick={() => onSaveToNote(msg)}
+                          disabled={!!savedNoteIds[msg.id]}
+                          className={`journal-chat-expand mt-2 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all ${
+                            savedNoteIds[msg.id]
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
+                              : isDarkMode
+                                ? "border-white/15 bg-white/5 text-sky-300 hover:bg-white/10"
+                                : "border-stone-300 bg-stone-50 text-[#5D737E] hover:bg-stone-100"
+                          }`}
+                        >
+                          {savedNoteIds[msg.id] ? (
+                            <>
+                              <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                              已存入記事
+                            </>
+                          ) : (
+                            <>
+                              <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                              存入記事
+                            </>
+                          )}
+                        </button>
+                      )}
                     {msg.retryUserMessageId && onRetry && (
                       <button
                         type="button"

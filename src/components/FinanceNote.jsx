@@ -26,13 +26,23 @@ import {
   ChevronLeft,
   ChevronsUpDown,
   Scan,
+  ShoppingBag,
+  Users,
+  Calendar,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import {
   uploadToGAS,
   parseReceiptWithGemini,
+  normalizeReceiptAnalysis,
   fetchFromGAS,
 } from "../utils/financeHelper";
-import { processFileForHeic } from "../utils/imageUtils";
+import {
+  processFileForHeic,
+  compressImageDataUrl,
+} from "../utils/imageUtils";
+import { computeFinanceSplit } from "../utils/financeSplit.js";
 import { financeDB } from "../utils/indexedDBManager.js";
 import MarqueeText from "./MarqueeText.jsx";
 import { tripConfig } from "@trip-data";
@@ -167,57 +177,6 @@ const formatTime = (isoString) => {
   }
 };
 
-// 🆕 圖片壓縮函式 - 上傳雲端前壓縮以節省頻寬
-const compressImage = (dataUrl, maxSizeKB = 400) => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.src = dataUrl;
-
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-
-      // 限制最大尺寸為 1200px
-      let width = img.width;
-      let height = img.height;
-      const MAX_SIZE = 1200;
-
-      if (width > height) {
-        if (width > MAX_SIZE) {
-          height *= MAX_SIZE / width;
-          width = MAX_SIZE;
-        }
-      } else {
-        if (height > MAX_SIZE) {
-          width *= MAX_SIZE / height;
-          height = MAX_SIZE;
-        }
-      }
-
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, width, height);
-
-      // 動態調整品質以達到目標大小
-      let quality = 0.8;
-      let compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
-
-      // 如果太大，降低品質
-      while (compressedDataUrl.length > maxSizeKB * 1024 && quality > 0.3) {
-        quality -= 0.1;
-        compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
-      }
-
-      logger.debug(
-        `🖼️ 圖片壓縮: ${(dataUrl.length / 1024).toFixed(0)} KB → ${(compressedDataUrl.length / 1024).toFixed(0)} KB`,
-      );
-      resolve(compressedDataUrl);
-    };
-
-    img.onerror = reject;
-  });
-};
-
 const FinanceScreen = ({
   isDarkMode,
   theme,
@@ -227,6 +186,7 @@ const FinanceScreen = ({
   apiKey,
   setFullPreviewImage,
   showToast,
+  onOpenProductLookup,
 }) => {
   const viewportPanelRef = useRef(null);
   usePanelViewport(
@@ -235,6 +195,13 @@ const FinanceScreen = ({
     "recordKeyboard",
   );
   // --- 0. 輔助工具 ---
+  const todayIso = React.useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }, []);
   const todayStr = React.useMemo(() => {
     const now = new Date();
     return `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
@@ -300,7 +267,10 @@ const FinanceScreen = ({
   // --- 2. 輸入與 AI 狀態 ---
   const [inputText, setInputText] = useState("");
   const [amount, setAmount] = useState("");
+  const [recordDate, setRecordDate] = useState(todayIso);
+  const [splitType, setSplitType] = useState("shared");
   const [noteImages, setNoteImages] = useState([]);
+  const [showSplitPanel, setShowSplitPanel] = useState(false);
 
   const [isScanning, setIsScanning] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -428,6 +398,31 @@ const FinanceScreen = ({
     initDB();
   }, []);
 
+  useEffect(() => {
+    const onNoteAdded = (event) => {
+      const noteItem = event?.detail;
+      if (!noteItem) return;
+      setRecords((prev) =>
+        prev.some((r) => r.id === noteItem.id) ? prev : [...prev, noteItem],
+      );
+    };
+    const onNoteSynced = (event) => {
+      const { id, synced } = event?.detail || {};
+      if (!id) return;
+      setRecords((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, synced: !!synced, syncing: false } : r,
+        ),
+      );
+    };
+    window.addEventListener("trip-agent:note-added", onNoteAdded);
+    window.addEventListener("trip-agent:note-synced", onNoteSynced);
+    return () => {
+      window.removeEventListener("trip-agent:note-added", onNoteAdded);
+      window.removeEventListener("trip-agent:note-synced", onNoteSynced);
+    };
+  }, []);
+
   // --- 6. Effect 與 邏輯 ---
 
   // 🆕 將圖片 URL 下載並轉換為 base64（改用 fetch 以獲得更穩定的結果與正確的 MIME type）
@@ -505,18 +500,22 @@ const FinanceScreen = ({
 
         const cloudRecords = await fetchFromGAS(gasUrl, gasToken);
         if (cloudRecords && Array.isArray(cloudRecords)) {
-          // 將日期轉換為本地時間 YYYY/M/D 格式
+          // 將日期轉換為本地時間 YYYY/M/D 格式（保留補記／發票指定的日期）
           const normalizeToLocalDate = (dateStr, timestamp) => {
-            // 優先使用 timestamp 來獲取正確的本地日期
-            if (timestamp) {
-              const d = new Date(timestamp);
+            if (dateStr) {
+              const match = String(dateStr)
+                .trim()
+                .match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+              if (match) {
+                return `${Number(match[1])}/${Number(match[2])}/${Number(match[3])}`;
+              }
+              const d = new Date(String(dateStr).replace(/-/g, "/"));
               if (!isNaN(d.getTime())) {
                 return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
               }
             }
-            // 若無 timestamp，嘗試解析 date 欄位
-            if (dateStr) {
-              const d = new Date(dateStr.replace(/-/g, "/"));
+            if (timestamp) {
+              const d = new Date(timestamp);
               if (!isNaN(d.getTime())) {
                 return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
               }
@@ -1088,20 +1087,22 @@ const FinanceScreen = ({
     setIsScanning(true);
     setProcessingCount(0);
 
-    // 將待處理圖片移入已處理列表 (視覺上保留在 Modal 中)
-    const imagesToProcess = [...pendingImages];
-    // 清空 pending，轉移到 receiptImages
+    // 將待處理圖片壓縮後移入已處理列表 (視覺上保留在 Modal 中並減少上傳體積)
+    const imagesToProcess = await Promise.all(
+      pendingImages.map((img) => compressImageDataUrl(img, 400).catch(() => img)),
+    );
     setPendingImages([]);
     setReceiptImages((prev) => [...prev, ...imagesToProcess]);
 
-    const startIdx = receiptImages.length; // 這些新圖片在 receiptImages 中的起始索引
+    const startIdx = receiptImages.length;
+    let successCount = 0;
+    let failCount = 0;
 
     try {
       // 逐張辨識以更新進度，避免畫面停頓太久
       for (let i = 0; i < imagesToProcess.length; i++) {
         const img = imagesToProcess[i];
         try {
-          // 更新進度
           setProcessingCount(i + 1);
 
           const result = await parseReceiptWithGemini(
@@ -1112,34 +1113,39 @@ const FinanceScreen = ({
             new Date(tripConfig.startDate).getFullYear(),
           );
           const globalImgIndex = startIdx + i;
+          const normalized = normalizeReceiptAnalysis(result, {
+            fallbackDate: todayStr,
+          });
 
-          let newItems = [];
-          if (result && result.items && Array.isArray(result.items)) {
-            newItems = result.items.map((item, itemIdx) => ({
-              id: Date.now() + globalImgIndex * 1000 + itemIdx,
-              name: item.name || "未知品項",
-              amount: item.amount || 0,
-              selected: true,
-              sourceImage: img,
-            }));
-          } else {
-            newItems.push({
-              id: Date.now() + globalImgIndex * 1000,
-              name: result.store ? `${result.store} 消費` : "消費總額",
-              amount: result.amount || 0,
-              selected: true,
-              sourceImage: img,
-            });
-          }
+          const newItems = normalized.items.map((item, itemIdx) => ({
+            id: Date.now() + globalImgIndex * 1000 + itemIdx,
+            name: item.name,
+            amount: item.amount,
+            date: normalized.receiptDate,
+            store: normalized.store,
+            splitType: "shared",
+            selected: true,
+            sourceImage: img,
+          }));
 
-          // 實時追加結果到列表
           setReceiptItems((prev) => [...prev, ...newItems]);
+          successCount += 1;
         } catch (err) {
+          failCount += 1;
           console.error(`Image ${i} analysis failed`, err);
         }
       }
 
-      showToast(`已完成 ${imagesToProcess.length} 張發票辨識`);
+      if (successCount > 0 && failCount === 0) {
+        showToast(`已完成 ${successCount} 張發票辨識`);
+      } else if (successCount > 0 && failCount > 0) {
+        showToast(
+          `完成 ${successCount} 張發票辨識，${failCount} 張失敗`,
+          "error",
+        );
+      } else {
+        showToast("發票辨識失敗，請確認照片清晰度後重試", "error");
+      }
     } catch (error) {
       console.error("Scanning error:", error);
       showToast("部分發票辨識失敗", "error");
@@ -1160,18 +1166,31 @@ const FinanceScreen = ({
     );
   };
 
-  const addRecord = async (content, val, imageBase64, customType = null) => {
+  const addRecord = async (
+    content,
+    val,
+    imageBase64,
+    customType = null,
+    customDate = null,
+  ) => {
     const targetMode = customType || mode;
     const currentRate = rateData?.current ?? 0;
 
-    // 使用本地時間格式化日期 (YYYY/M/D)
-    const now = new Date();
-    const localDate = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
+    // 使用選擇日期或本地時間格式化日期 (YYYY/M/D)
+    const rawDate = customDate || recordDate;
+    let localDate = todayStr;
+    if (typeof rawDate === "string" && rawDate.trim()) {
+      const m = rawDate.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) {
+        localDate = `${Number(m[1])}/${Number(m[2])}/${Number(m[3])}`;
+      }
+    }
 
     // ✅ 圖片儲存到 IndexedDB，state 中先保留以立即顯示
     const newItem = {
       id: Date.now() + Math.random(),
       type: targetMode,
+      ...(targetMode === "finance" ? { splitType } : { completed: false }),
       date: localDate,
       timestamp: new Date().toISOString(),
       user: user,
@@ -1301,7 +1320,7 @@ const FinanceScreen = ({
           const content = idx === 0 ? inputText : "";
 
           // 壓縮圖片（減少雲端頻寬消耗）
-          const compressedImg = await compressImage(img, 400);
+          const compressedImg = await compressImageDataUrl(img, 400);
           await addRecord(content, amount, compressedImg);
 
           // 微小延遲避免請求過快
@@ -1318,6 +1337,7 @@ const FinanceScreen = ({
 
       setInputText("");
       setAmount("");
+      setRecordDate(todayIso);
       setNoteImages([]);
     } catch (err) {
       console.error("提交失敗:", err);
@@ -1367,7 +1387,8 @@ const FinanceScreen = ({
         const commonFields = {
           id: newItemId,
           type: "finance",
-          date: localDate,
+          splitType: item.splitType === "personal" ? "personal" : "shared",
+          date: item.date || localDate,
           timestamp: new Date().toISOString(),
           user: user,
           content: item.name,
@@ -1396,6 +1417,9 @@ const FinanceScreen = ({
         // Upload Item (傳給 GAS)
         const uploadItem = {
           ...commonFields,
+          store:
+            item.store ||
+            (item.name ? item.name.split("-")[0]?.trim() : ""),
           imageBase64: imageForUpload, // 只有第一次出現時才有值
           userName: user.name,
           userAvatar: user.avatar,
@@ -2100,6 +2124,143 @@ const FinanceScreen = ({
         <div
           className={`journal-finance-log journal-record-log flex-1 p-4 space-y-3 flex flex-col backdrop-blur-md ${isDarkMode ? "bg-black/15" : "bg-[#F9F9F6]/70"}`}
         >
+          {mode === "finance" &&
+            (() => {
+              const splitSummary = computeFinanceSplit(records);
+              if (
+                splitSummary.participants.length < 2 &&
+                splitSummary.personalByUser.length === 0
+              )
+                return null;
+              return (
+                <div
+                  className={`rounded-xl border backdrop-blur-md transition-all ${
+                    isDarkMode
+                      ? "bg-neutral-800/60 border-white/10 text-neutral-200"
+                      : "bg-white/80 border-stone-200/70 text-stone-700"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowSplitPanel((prev) => !prev)}
+                    aria-expanded={showSplitPanel}
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Users
+                        className="w-3.5 h-3.5 text-sky-500"
+                        aria-hidden="true"
+                      />
+                      {splitSummary.participants.length >= 2
+                        ? `公費分帳（${splitSummary.participants.length} 人均攤）`
+                        : "花費統計（含個人自付）"}
+                    </span>
+                    <span className="flex items-center gap-1 font-mono text-[11px] opacity-80">
+                      {splitSummary.participants.length >= 2
+                        ? `每人 ${formatCurrency(splitSummary.perPersonSource, sourceCurrency)}`
+                        : `個人 ${formatCurrency(splitSummary.personalTotalSource, sourceCurrency)}`}
+                      {showSplitPanel ? (
+                        <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                  {showSplitPanel && (
+                    <div
+                      className={`border-t px-3 py-2.5 space-y-2 text-xs ${
+                        isDarkMode ? "border-white/10" : "border-stone-200/70"
+                      }`}
+                    >
+                      {splitSummary.participants.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="font-bold opacity-75">
+                            公費均攤（共 {formatCurrency(splitSummary.totalSource, sourceCurrency)}）
+                          </div>
+                          {splitSummary.participants.map((p) => (
+                            <div
+                              key={p.name}
+                              className="flex items-center justify-between"
+                            >
+                              <span className="flex items-center gap-1.5">
+                                <span>{p.avatar}</span>
+                                <span className="font-medium">{p.name}</span>
+                              </span>
+                              <span className="font-mono">
+                                已付 {formatCurrency(p.sourceAmount, sourceCurrency)}
+                                {splitSummary.participants.length >= 2 && (
+                                  <span
+                                    className={`ml-1.5 ${
+                                      p.diffSource >= 0
+                                        ? "text-emerald-500"
+                                        : "text-amber-500"
+                                    }`}
+                                  >
+                                    ({p.diffSource >= 0 ? "+" : ""}
+                                    {formatCurrency(p.diffSource, sourceCurrency)})
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {splitSummary.transfers.length > 0 && (
+                        <div
+                          className={`border-t pt-2 space-y-1 ${
+                            isDarkMode ? "border-white/10" : "border-stone-200/70"
+                          }`}
+                        >
+                          <div className="font-bold opacity-75">公費結算建議</div>
+                          {splitSummary.transfers.map((t, idx) => (
+                            <div
+                              key={`${t.from}-${t.to}-${idx}`}
+                              className="flex items-center justify-between font-mono"
+                            >
+                              <span>
+                                {t.from} → {t.to}
+                              </span>
+                              <span className="font-bold text-sky-500">
+                                {formatCurrency(t.sourceAmount, sourceCurrency)}
+                                {t.targetAmount > 0
+                                  ? ` (≈ ${formatCurrency(t.targetAmount, targetCurrency)})`
+                                  : ""}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {splitSummary.personalByUser.length > 0 && (
+                        <div
+                          className={`border-t pt-2 space-y-1 ${
+                            isDarkMode ? "border-white/10" : "border-stone-200/70"
+                          }`}
+                        >
+                          <div className="font-bold opacity-75">
+                            個人自付（不列入分帳 · 共{" "}
+                            {formatCurrency(splitSummary.personalTotalSource, sourceCurrency)}）
+                          </div>
+                          {splitSummary.personalByUser.map((p) => (
+                            <div
+                              key={`personal-${p.name}`}
+                              className="flex items-center justify-between"
+                            >
+                              <span className="flex items-center gap-1.5">
+                                <span>{p.avatar}</span>
+                                <span className="font-medium">{p.name}</span>
+                              </span>
+                              <span className="font-mono opacity-85">
+                                {formatCurrency(p.sourceAmount, sourceCurrency)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           {records.filter((r) => r.type === mode).length === 0 && (
             <div className="journal-finance-empty journal-record-empty">
               <span className="journal-finance-empty__eyebrow">旅途手帳</span>
@@ -2281,6 +2442,17 @@ const FinanceScreen = ({
                                       className={`text-sm font-bold leading-tight ${theme.text}`}
                                     />
                                     <div className="flex items-center gap-1.5 mt-1">
+                                      {record.splitType === "personal" && (
+                                        <span
+                                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                            isDarkMode
+                                              ? "bg-amber-500/20 text-amber-300"
+                                              : "bg-amber-100 text-amber-700"
+                                          }`}
+                                        >
+                                          個人
+                                        </span>
+                                      )}
                                       <span
                                         className={`journal-record-meta ${theme.textSec}`}
                                       >
@@ -2337,10 +2509,56 @@ const FinanceScreen = ({
                               /* === 記事模式 === */
                               <>
                                 {record.content && (
-                                  <div
-                                    className={`text-sm break-words whitespace-pre-wrap ${theme.text}`}
-                                  >
-                                    {record.content}
+                                  <div className="flex items-start gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const nextCompleted = !record.completed;
+                                        const updated = {
+                                          ...record,
+                                          completed: nextCompleted,
+                                        };
+                                        setRecords((prev) =>
+                                          prev.map((r) =>
+                                            r.id === record.id ? updated : r,
+                                          ),
+                                        );
+                                        await financeDB
+                                          .saveRecord({
+                                            ...updated,
+                                            image: null,
+                                            syncing: false,
+                                          })
+                                          .catch(() => {});
+                                      }}
+                                      aria-label={
+                                        record.completed
+                                          ? "標記為未完成"
+                                          : "標記為已完成"
+                                      }
+                                      className={`mt-0.5 flex-shrink-0 transition-colors ${
+                                        record.completed
+                                          ? "text-emerald-500"
+                                          : isDarkMode
+                                            ? "text-neutral-400 hover:text-emerald-400"
+                                            : "text-stone-400 hover:text-emerald-600"
+                                      }`}
+                                    >
+                                      {record.completed ? (
+                                        <CheckCircle2 className="w-4 h-4" />
+                                      ) : (
+                                        <Circle className="w-4 h-4" />
+                                      )}
+                                    </button>
+                                    <div
+                                      className={`flex-1 min-w-0 text-sm break-words whitespace-pre-wrap ${theme.text} ${
+                                        record.completed
+                                          ? "line-through opacity-60"
+                                          : ""
+                                      }`}
+                                    >
+                                      {record.content}
+                                    </div>
                                   </div>
                                 )}
                                 {record.image && (
@@ -2458,6 +2676,109 @@ const FinanceScreen = ({
               className="hidden"
               multiple
             />
+
+            {/* 補記日期與記事快捷列 */}
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <Calendar
+                  className={`w-3.5 h-3.5 ${
+                    recordDate !== todayIso
+                      ? "text-amber-500"
+                      : isDarkMode
+                        ? "text-neutral-400"
+                        : "text-stone-500"
+                  }`}
+                  aria-hidden="true"
+                />
+                <label htmlFor="financeRecordDate" className="sr-only">
+                  紀錄日期
+                </label>
+                <input
+                  id="financeRecordDate"
+                  type="date"
+                  value={recordDate}
+                  onChange={(e) => setRecordDate(e.target.value || todayIso)}
+                  className={`rounded-lg border px-2 py-0.5 text-xs outline-none ${
+                    recordDate !== todayIso
+                      ? isDarkMode
+                        ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                        : "border-amber-400 bg-amber-50 text-amber-700"
+                      : isDarkMode
+                        ? "border-neutral-700 bg-neutral-800/80 text-neutral-300"
+                        : "border-stone-200 bg-stone-100/80 text-stone-600"
+                  }`}
+                />
+                {recordDate !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => setRecordDate(todayIso)}
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                      isDarkMode
+                        ? "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+                        : "bg-stone-200/80 text-stone-600 hover:bg-stone-300/80"
+                    }`}
+                  >
+                    回今天
+                  </button>
+                )}
+              </div>
+              {mode === "finance" && (
+                <div
+                  role="group"
+                  aria-label="分帳歸屬"
+                  className={`flex rounded-lg border p-0.5 text-[11px] font-bold ${
+                    isDarkMode
+                      ? "border-neutral-700 bg-neutral-800/80"
+                      : "border-stone-200 bg-stone-100/80"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSplitType("shared")}
+                    aria-pressed={splitType === "shared"}
+                    className={`rounded-md px-2 py-0.5 transition-colors ${
+                      splitType === "shared"
+                        ? isDarkMode
+                          ? "bg-sky-600 text-white"
+                          : "bg-[#5D737E] text-white"
+                        : isDarkMode
+                          ? "text-neutral-400"
+                          : "text-stone-600"
+                    }`}
+                  >
+                    公費
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSplitType("personal")}
+                    aria-pressed={splitType === "personal"}
+                    className={`rounded-md px-2 py-0.5 transition-colors ${
+                      splitType === "personal"
+                        ? "bg-amber-500 text-white"
+                        : isDarkMode
+                          ? "text-neutral-400"
+                          : "text-stone-600"
+                    }`}
+                  >
+                    個人
+                  </button>
+                </div>
+              )}
+              {mode === "note" && onOpenProductLookup && (
+                <button
+                  type="button"
+                  onClick={onOpenProductLookup}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all active:scale-95 ${
+                    isDarkMode
+                      ? "border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                      : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                  }`}
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                  查商品
+                </button>
+              )}
+            </div>
 
             {/* 輸入控制區 */}
             <div className="journal-record-controls flex items-end gap-2">
@@ -2763,7 +3084,7 @@ const FinanceScreen = ({
                           placeholder="品項名稱"
                         />
                         <div
-                          className={`flex items-center text-sm font-semibold ${
+                          className={`flex items-center gap-2 text-sm font-semibold ${
                             isDarkMode ? "text-sky-400" : "text-sky-600"
                           }`}
                         >
@@ -2785,6 +3106,40 @@ const FinanceScreen = ({
                             }`}
                             placeholder="金額"
                           />
+                          <input
+                            type="text"
+                            aria-label={`發票項目 ${idx + 1} 日期`}
+                            value={item.date || todayStr}
+                            onChange={(e) => {
+                              const newItems = [...receiptItems];
+                              newItems[idx].date = e.target.value;
+                              setReceiptItems(newItems);
+                            }}
+                            className={`ml-auto w-24 bg-transparent text-right text-xs font-normal outline-none border-b border-transparent focus:border-sky-500 ${
+                              isDarkMode ? "text-neutral-400" : "text-stone-500"
+                            }`}
+                            placeholder="YYYY/M/D"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newItems = [...receiptItems];
+                              newItems[idx].splitType =
+                                newItems[idx].splitType === "personal"
+                                  ? "shared"
+                                  : "personal";
+                              setReceiptItems(newItems);
+                            }}
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              item.splitType === "personal"
+                                ? "bg-amber-500/20 text-amber-600 dark:text-amber-300"
+                                : isDarkMode
+                                  ? "bg-sky-500/20 text-sky-300"
+                                  : "bg-sky-100 text-sky-700"
+                            }`}
+                          >
+                            {item.splitType === "personal" ? "個人" : "公費"}
+                          </button>
                         </div>
                       </div>
                       <button
@@ -2824,7 +3179,40 @@ const FinanceScreen = ({
               </div>
 
               {/* Modal Footer */}
-              <div className="p-4 pb-8 border-t bg-opacity-50 backdrop-blur-lg shrink-0">
+              <div className="p-4 pb-8 border-t bg-opacity-50 backdrop-blur-lg shrink-0 space-y-2">
+                {receiptItems.length > 0 && pendingImages.length === 0 && (
+                  <div
+                    className={`flex items-center justify-between text-xs font-medium ${theme.textSec}`}
+                  >
+                    <span>
+                      已勾選 {receiptItems.filter((i) => i.selected).length} 筆
+                    </span>
+                    <span className="font-mono font-bold text-sky-500">
+                      合計{" "}
+                      {formatCurrency(
+                        receiptItems
+                          .filter((i) => i.selected)
+                          .reduce(
+                            (sum, i) => sum + (parseFloat(i.amount) || 0),
+                            0,
+                          ),
+                        sourceCurrency,
+                      )}
+                      {rateData?.current > 0 &&
+                        ` (≈ ${formatCurrency(
+                          Math.round(
+                            receiptItems
+                              .filter((i) => i.selected)
+                              .reduce(
+                                (sum, i) => sum + (parseFloat(i.amount) || 0),
+                                0,
+                              ) * rateData.current,
+                          ),
+                          targetCurrency,
+                        )})`}
+                    </span>
+                  </div>
+                )}
                 <button
                   onClick={() => {
                     if (pendingImages.length > 0) {

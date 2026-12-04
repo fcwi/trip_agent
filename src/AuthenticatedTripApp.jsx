@@ -11,7 +11,9 @@ import {
   buildAiChatPayload,
   extractAiReplyText,
   getAiErrorText,
+  getModelForTask,
 } from "./utils/aiHelpers.js";
+import { saveExternalNoteRecord } from "./utils/financeHelper.js";
 import { resolveShareLandmark } from "./utils/geoPlaces.js";
 import { weatherClient } from "./utils/weatherClient.js";
 import {
@@ -107,6 +109,9 @@ import { processFileForHeic } from "./utils/imageUtils";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 const ChatInput = lazy(() => import("./components/ChatInput.jsx"));
 const CalculatorModal = lazy(() => import("./components/CalculatorModal.jsx"));
+const ProductLookupModal = lazy(
+  () => import("./components/ProductLookupModal.jsx"),
+);
 const TestModePanel = lazy(() => import("./components/TestModePanel.jsx"));
 const WeatherDetail = lazy(() => import("./components/WeatherDetail.jsx"));
 
@@ -279,6 +284,7 @@ const ItineraryApp = ({ authentication }) => {
     closeModal,
   } = useTripNavigation();
   const isCalculatorOpen = activeModal === "calculator";
+  const isProductLookupOpen = activeModal === "productLookup";
   const isMapModalOpen = activeModal === "map";
   const showWeatherDetail = activeModal === "weather";
   const isTestMode = activeModal === "testMode";
@@ -298,6 +304,14 @@ const ItineraryApp = ({ authentication }) => {
   );
   const handleCalculatorClose = React.useCallback(
     () => closeModal("calculator"),
+    [closeModal],
+  );
+  const handleProductLookupOpen = React.useCallback(
+    () => openModal("productLookup"),
+    [openModal],
+  );
+  const handleProductLookupClose = React.useCallback(
+    () => closeModal("productLookup"),
     [closeModal],
   );
   const handleMapModalToggle = React.useCallback(
@@ -2256,6 +2270,27 @@ const ItineraryApp = ({ authentication }) => {
     }
   };
 
+  const [savedAiNoteIds, setSavedAiNoteIds] = useState({});
+
+  const handleSaveAiToNote = async (msg) => {
+    if (!msg?.text || savedAiNoteIds[msg.id]) return;
+    try {
+      const sources = (msg.grounding?.sources || []).slice(0, 2);
+      const sourceText = sources.length
+        ? `\n\n參考來源：\n${sources.map((s) => `- ${s.title}: ${s.uri}`).join("\n")}`
+        : "";
+      await saveExternalNoteRecord({
+        content: `✨ AI 導遊筆記：\n${msg.text}${sourceText}`,
+        gasUrl,
+        gasToken,
+      });
+      setSavedAiNoteIds((prev) => ({ ...prev, [msg.id]: true }));
+      showToast("已存入記事", "success");
+    } catch {
+      showToast("存入記事失敗，請重試", "error");
+    }
+  };
+
   const sendAiRequest = async ({ history, userMsg, failedMessageId }) => {
     const requestId = ++aiRequestIdRef.current;
     pendingAiRequestRef.current = requestId;
@@ -2300,7 +2335,9 @@ const ItineraryApp = ({ authentication }) => {
         debugLog,
       });
 
-      const data = await callGeminiSafe(payload);
+      const data = await callGeminiSafe(payload, {
+        modelId: getModelForTask(aiMode).id,
+      });
       if (requestId !== aiRequestIdRef.current) return;
       const aiText = extractAiReplyText(data);
       showReply({
@@ -2816,6 +2853,9 @@ const ItineraryApp = ({ authentication }) => {
             gasToken={gasToken}
             apiKey={apiKey}
             showToast={showToast}
+            onSaveAiToNote={handleSaveAiToNote}
+            savedAiNoteIds={savedAiNoteIds}
+            onOpenProductLookup={handleProductLookupOpen}
           />
 
           <div className="travel-dock">
@@ -2835,6 +2875,7 @@ const ItineraryApp = ({ authentication }) => {
                 hasLocationPermission={hasLocationPermission}
                 onShareLocation={handleShareLocation}
                 onOpenCalculator={handleCalculatorOpen}
+                onOpenProductLookup={handleProductLookupOpen}
               />
             </div>
           </div>
@@ -2851,6 +2892,27 @@ const ItineraryApp = ({ authentication }) => {
                 rateData={rateData}
                 currencyCode={tripConfig.currency.code}
                 currencyTarget={tripConfig.currency.target}
+              />
+            </Suspense>
+          )}
+
+          {/* 商品查詢幫手彈窗 */}
+          {isProductLookupOpen && (
+            <Suspense
+              fallback={<LazyPanelFallback label="載入商品查詢幫手中…" overlay />}
+            >
+              <ProductLookupModal
+                isOpen
+                onClose={handleProductLookupClose}
+                isDarkMode={isDarkMode}
+                tripConfig={tripConfig}
+                rateData={rateData}
+                apiKey={apiKey}
+                gasUrl={gasUrl}
+                gasToken={gasToken}
+                userWeather={userWeather}
+                hasLocationPermission={hasLocationPermission}
+                showToast={showToast}
               />
             </Suspense>
           )}

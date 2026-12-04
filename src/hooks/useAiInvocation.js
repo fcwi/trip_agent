@@ -9,10 +9,11 @@ export const useAiInvocation = ({ apiKey }) => {
   const geminiAbortControllerRef = useRef(null);
 
   const callGeminiSafe = useCallback(
-    (payload) =>
+    (payload, options = {}) =>
       callGeminiSafeRequest({
         apiKey,
         payload,
+        modelId: options?.modelId,
         abortControllerRef: geminiAbortControllerRef,
       }),
     [apiKey],

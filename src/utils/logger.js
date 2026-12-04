@@ -1,5 +1,5 @@
 const debugEnabled =
-  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG_LOGS === "true";
+  import.meta.env?.DEV || import.meta.env?.VITE_ENABLE_DEBUG_LOGS === "true";
 
 const writeDebug = (method, args) => {
   if (!debugEnabled) return;

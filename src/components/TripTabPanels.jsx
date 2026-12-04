@@ -98,6 +98,9 @@ export default function TripTabPanels({
   gasToken,
   apiKey,
   showToast,
+  onSaveAiToNote,
+  savedAiNoteIds,
+  onOpenProductLookup,
 }) {
   return (
     <>
@@ -230,6 +233,8 @@ export default function TripTabPanels({
           clearImage={clearImage}
           handleSendMessage={handleSendMessage}
           handleRetryMessage={handleRetryMessage}
+          onSaveToNote={onSaveAiToNote}
+          savedNoteIds={savedAiNoteIds}
         />
       </Suspense>
     )}
@@ -248,6 +253,7 @@ export default function TripTabPanels({
           apiKey={apiKey} // 傳遞 Gemini API Key
           setFullPreviewImage={setFullPreviewImage} // 複用 App.jsx 的圖片預覽遮罩
           showToast={showToast} // 複用 Toast 提示
+          onOpenProductLookup={onOpenProductLookup}
         />
       </Suspense>
     )}

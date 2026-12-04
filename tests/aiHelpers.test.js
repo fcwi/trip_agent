@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getActiveModel,
+  getModelForTask,
   getSearchTools,
   getNextAiLoadingText,
   formatToGeminiPart,
@@ -172,18 +173,49 @@ test("buildAiChatPayload builds translate vs guide payloads equivalently", () =>
     debugLog: (...args) => logs.push(args.join(" ")),
   });
 
-  assert.equal(guide.generationConfig.temperature, 0.7);
+  assert.equal(guide.generationConfig.temperature, 0.2);
+  assert.equal(guide.generationConfig.thinkingConfig?.thinkingLevel, "low");
   assert.match(guide.systemInstruction.parts[0].text, /海雲台/);
   assert.match(guide.systemInstruction.parts[0].text, /ITIN/);
+  assert.match(guide.systemInstruction.parts[0].text, /查無此商場確切櫃位與樓層/);
   assert.deepEqual(guide.tools, [{ google_search: {} }, { googleMaps: {} }]);
   assert.match(guide.systemInstruction.parts[0].text, /尚未查證/);
   assert.match(logs.join("\n"), /Search Filter/);
 });
 
-test("uses Gemini Flash-Lite (Latest) with current search tools only when needed", () => {
+test("uses Gemini Flash-Lite (Latest) with current search tools only when needed and routes guide/product to Gemini 4 Hydrogen", () => {
   assert.equal(getActiveModel().id, "gemini-flash-lite-latest");
+  assert.equal(getModelForTask("guide").id, "gemini-4-hydrogen");
+  assert.equal(getModelForTask("product").id, "gemini-4-hydrogen");
+  assert.equal(getModelForTask("translate").id, "gemini-flash-lite-latest");
+  assert.equal(getModelForTask("receipt").id, "gemini-flash-lite-latest");
   assert.deepEqual(getSearchTools("附近的餐廳在哪裡？"), {
     tools: [{ google_search: {} }],
   });
   assert.deepEqual(getSearchTools("謝謝"), {});
+});
+
+test("translate mode with image uses dedicated image/menu translation prompt and higher token limit", () => {
+  const payload = buildAiChatPayload({
+    aiMode: "translate",
+    messages: [],
+    userMsg: {
+      role: "user",
+      text: "",
+      image: { data: "data:image/jpeg;base64,abc123" },
+    },
+    messageText: "",
+    tripConfig: { language: "日本語", timeZone: "Asia/Tokyo" },
+    itineraryData: [],
+    itineraryFlat: "",
+    shopsFlat: "",
+    localTimeStr: "2026/12/4 12:00:00",
+    tz: "Asia/Tokyo",
+  });
+
+  assert.equal(payload.generationConfig.temperature, 0);
+  assert.equal(payload.generationConfig.maxOutputTokens, 1536);
+  assert.equal(payload.tools, undefined);
+  assert.match(payload.systemInstruction.parts[0].text, /菜單/);
+  assert.equal(payload.contents[0].parts[1].inlineData.data, "abc123");
 });

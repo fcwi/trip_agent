@@ -4,6 +4,7 @@ import {
   Compass,
   LocateFixed,
   Loader,
+  ShoppingBag,
   Wrench,
   X,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export default function TripToolsMenu({
   hasLocationPermission,
   onShareLocation,
   onOpenCalculator,
+  onOpenProductLookup,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
@@ -125,6 +127,17 @@ export default function TripToolsMenu({
           <Calculator aria-hidden="true" className="h-5 w-5 text-amber-500" />
           開啟匯率計算機
         </button>
+
+        {onOpenProductLookup && (
+          <button
+            type="button"
+            onClick={() => runAction(onOpenProductLookup)}
+            className={`flex min-h-11 min-w-44 items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm font-bold transition-[background-color,color,transform] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${actionClasses}`}
+          >
+            <ShoppingBag aria-hidden="true" className="h-5 w-5 text-emerald-500" />
+            商品查詢幫手
+          </button>
+        )}
 
         <div
           className="journal-tools-nearby"

@@ -19,10 +19,24 @@ export const mergeFinanceRecords = ({
   );
   const recordsById = new Map();
 
+  const localById = new Map();
+  for (const record of localRecords) {
+    const id = normalizeFinanceRecordId(record.id);
+    if (id) localById.set(id, record);
+  }
+
   for (const record of cloudRecords) {
     const id = normalizeFinanceRecordId(record.id);
     if (!id || deletedIds.has(id)) continue;
-    recordsById.set(id, { ...record, id, synced: true });
+    const localMatch = localById.get(id);
+    const merged = { ...record, id, synced: true };
+    if (merged.splitType === undefined && localMatch?.splitType !== undefined) {
+      merged.splitType = localMatch.splitType;
+    }
+    if (merged.completed === undefined && localMatch?.completed !== undefined) {
+      merged.completed = localMatch.completed;
+    }
+    recordsById.set(id, merged);
   }
 
   for (const record of localRecords) {

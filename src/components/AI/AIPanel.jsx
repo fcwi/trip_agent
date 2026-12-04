@@ -55,6 +55,8 @@ const AIPanel = ({
   clearImage,
   handleSendMessage,
   handleRetryMessage,
+  onSaveToNote,
+  savedNoteIds,
 }) => {
   const panelRef = useRef(null);
   usePanelViewport(panelRef, "--chat-viewport-height", "chatKeyboard");
@@ -368,6 +370,7 @@ const AIPanel = ({
           }
         >
           <ChatMessageList
+            aiMode={aiMode}
             messages={messages}
             isDarkMode={isDarkMode}
             theme={theme}
@@ -382,6 +385,8 @@ const AIPanel = ({
             expandedMessages={expandedMessages}
             toggleMessageExpand={toggleMessageExpand}
             messageRefs={messageRefs}
+            onSaveToNote={aiMode === "guide" ? onSaveToNote : undefined}
+            savedNoteIds={savedNoteIds}
           />
         </Suspense>
 
