@@ -1,6 +1,6 @@
 # 密碼登入與後端密鑰部署
 
-網站仍須輸入密碼才能進入。密碼由後端 scrypt 雜湊驗證，瀏覽器不再解密 Gemini / GAS / Places 密鑰，也不儲存密碼。HttpOnly、SameSite=Strict Cookie 維持登入；HTTPS 時加上 Secure。一般登入有效 8 小時，勾選保持登入有效 7 天，登出會撤銷伺服器 session。後端重新啟動會清除所有 session。
+網站仍須輸入密碼才能進入。密碼由後端 scrypt 雜湊驗證，瀏覽器不再解密 Gemini / GAS / Places 密鑰，也不儲存密碼。HttpOnly、SameSite=Strict Cookie 維持登入；HTTPS 時加上 Secure。一般登入有效 8 小時，勾選保持登入有效 30 天，使用 HMAC-SHA256 簽章驗證，因此後端重啟或休眠喚醒不會清除未過期的登入狀態；變更 `APP_PASSWORD_HASH`（或選用的 `SESSION_SECRET`）會使既有 Cookie 失效，登出則會清除 Cookie 並於目前 process 中撤銷該 token。
 
 ## 本機
 
@@ -19,7 +19,7 @@
 
 後端只接受固定 Gemini 模型、固定 Google Places endpoint 和設定中的 GAS 網址，不允許前端指定代理目標或 GAS token。GAS 原有程式仍須驗證 token。錯誤回應不轉傳上游原始訊息。
 
-目前的請求限制與 session 存於單一 process 記憶體，適合單 instance 的私人旅行網站；限制為每 IP 每分鐘 120 次、登入每 IP 5 次、登入全域 30 次、全域請求 1000 次、每 session 60 次（Gemini 10 次）。若部署多 instance，需要共用 session / 限流儲存。反向代理下以 socket IP 計算，可能全體共用額度；不要直接信任任意 X-Forwarded-For。亦需在 Google 平台設定 API 配額與費用告警，應用程式限流不是帳單硬上限。
+目前的請求限制與登出撤銷清單存於單一 process 記憶體，適合單 instance 的私人旅行網站；已簽章的登入 Cookie 本身可跨重啟維持有效。限制為每 IP 每分鐘 120 次、登入每 IP 5 次、登入全域 30 次、全域請求 1000 次、每 session 60 次（Gemini 10 次）。若部署多 instance，需要共用撤銷清單 / 限流儲存。反向代理下以 socket IP 計算，可能全體共用額度；不要直接信任任意 X-Forwarded-For。亦需在 Google 平台設定 API 配額與費用告警，應用程式限流不是帳單硬上限。
 
 MapTiler 為地圖瀏覽器 SDK 所需的公開 key，使用 MAPTILER_PUBLIC_KEY，必須在供應商設定允許的網站網域與用量限制。它會傳至前端。Gemini、GAS、Google Places 的私密密鑰不會傳至前端。
 
@@ -37,7 +37,7 @@ MapTiler 為地圖瀏覽器 SDK 所需的公開 key，使用 MAPTILER_PUBLIC_KEY
 
 ## 部署平台：Render
 
-已提供 render.yaml Blueprint，使用 Docker Web Service 免費方案與 /healthz 檢查，關閉自動部署以避免未驗證變更直接上線。方案可用性與限制以 Render 建立畫面為準。免費 instance 可能休眠；重啟會清除記憶體 session，需要重新登入。
+已提供 render.yaml Blueprint，使用 Docker Web Service 免費方案與 /healthz 檢查，關閉自動部署以避免未驗證變更直接上線。方案可用性與限制以 Render 建立畫面為準。免費 instance 可能休眠；因為登入 Cookie 使用無狀態 HMAC 簽章，休眠重啟後在有效期限內（一般 8 小時、保持登入 30 天）仍可自動延續登入，僅記憶體中的限流與登出撤銷清單會重置。
 
 1. 將本次修改推送到 GitHub 分支。
 2. 登入 https://dashboard.render.com ，選 New > Blueprint，連接 fcwi/trip_agent 並選擇含本次修改的分支。

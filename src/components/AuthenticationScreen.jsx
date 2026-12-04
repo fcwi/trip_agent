@@ -117,7 +117,7 @@ const AuthenticationScreen = ({ authentication, onUnlockIntent }) => {
                 在此裝置保持登入
               </span>
               <span className="mt-0.5 block text-xs leading-relaxed text-[#5c5750] dark:text-[#b5b0a6]">
-                在有效登入期間連線重開可自動解鎖，僅建議用於私人裝置。離線重開仍需恢復連線驗證。
+                保持登入 30 天，連線重開可自動解鎖，僅建議用於私人裝置。離線重開仍需恢復連線驗證。
               </span>
             </span>
           </label>

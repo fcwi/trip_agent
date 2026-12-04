@@ -3,7 +3,7 @@ import {
   randomBytes,
   scryptSync,
   timingSafeEqual,
-  createHash,
+  createHmac,
 } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
@@ -26,9 +26,36 @@ export function createApp(
     )
   )
     throw new Error("Invalid GAS_URL");
-  const sessions = new Map();
+  const revokedSessions = new Map();
   const limits = new Map();
-  const digest = (value) => createHash("sha256").update(value).digest("hex");
+  const signingKey = env.SESSION_SECRET
+    ? createHmac("sha256", env.SESSION_SECRET)
+        .update(`trip-session-v1:${env.APP_PASSWORD_HASH}:${origin}`)
+        .digest()
+    : createHmac("sha256", env.APP_PASSWORD_HASH)
+        .update(`trip-session-v1:${origin}`)
+        .digest();
+  const signSessionToken = (id, expires) => {
+    const payload = `v1.${id}.${expires}`;
+    const sig = createHmac("sha256", signingKey).update(payload).digest("hex");
+    return `${payload}.${sig}`;
+  };
+  const verifySessionToken = (rawToken, now) => {
+    if (typeof rawToken !== "string") return null;
+    const match =
+      /^v1\.([a-f0-9]{32})\.(\d{10,16})\.([a-f0-9]{64})$/.exec(rawToken);
+    if (!match) return null;
+    const [, id, expStr, sig] = match;
+    const expires = Number(expStr);
+    if (!Number.isSafeInteger(expires) || expires <= now) return null;
+    const expected = createHmac("sha256", signingKey)
+      .update(`v1.${id}.${expStr}`)
+      .digest("hex");
+    if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex")))
+      return null;
+    if (revokedSessions.has(id)) return null;
+    return { id, expires };
+  };
   const cookie = (value, age) =>
     `trip_session=${value}; Path=/api; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}${age === undefined ? "" : `; Max-Age=${age}`}`;
   return createServer(async (req, res) => {
@@ -46,8 +73,8 @@ export function createApp(
       if (req.method !== "GET" && req.headers.origin !== origin)
         return send(403, { error: "Origin required" });
       const now = clock();
-      for (const [key, value] of sessions)
-        if (value.expires <= now) sessions.delete(key);
+      for (const [key, expires] of revokedSessions)
+        if (expires <= now) revokedSessions.delete(key);
       for (const [key, value] of limits)
         if (value.expires <= now) limits.delete(key);
       const rate = (key, max) => {
@@ -59,10 +86,11 @@ export function createApp(
       // Use the socket address, never an untrusted X-Forwarded-For header.
       if (!rate(`ip:${req.socket.remoteAddress}`, 120) || !rate("global", 1000))
         return send(429, { error: "Too many requests" });
-      const token = /(?:^|;\s*)trip_session=([a-f0-9]{64})(?:;|$)/.exec(
-        req.headers.cookie || "",
-      )?.[1];
-      const session = token && sessions.get(digest(token));
+      const token =
+        /(?:^|;\s*)trip_session=(v1\.[a-f0-9]{32}\.\d{10,16}\.[a-f0-9]{64})(?:;|$)/.exec(
+          req.headers.cookie || "",
+        )?.[1];
+      const session = token ? verifySessionToken(token, now) : null;
       const config = () => ({
         apiKey: env.GEMINI_API_KEY ? "server" : "",
         mapsApiKey: env.GOOGLE_MAPS_API_KEY ? "server" : "",
@@ -76,7 +104,11 @@ export function createApp(
           session ? config() : { error: "Login required" },
         );
       if (path === "/api/logout" && req.method === "POST") {
-        if (token) sessions.delete(digest(token));
+        if (session) {
+          revokedSessions.set(session.id, session.expires);
+          if (revokedSessions.size > 5000)
+            revokedSessions.delete(revokedSessions.keys().next().value);
+        }
         res.setHeader("Set-Cookie", cookie("", 0));
         return send(200, { ok: true });
       }
@@ -111,11 +143,9 @@ export function createApp(
         const actual = scryptSync(body.password, salt, 64);
         if (!timingSafeEqual(actual, Buffer.from(hash, "hex")))
           return send(401, { error: "Login failed" });
-        if (sessions.size >= 1000)
-          return send(503, { error: "Try again later" });
-        const value = randomBytes(32).toString("hex");
-        const lifetime = body.remember ? 7 * 86400 : 8 * 3600;
-        sessions.set(digest(value), { expires: now + lifetime * 1000 });
+        const lifetime = body.remember ? 30 * 86400 : 8 * 3600;
+        const id = randomBytes(16).toString("hex");
+        const value = signSessionToken(id, now + lifetime * 1000);
         res.setHeader(
           "Set-Cookie",
           cookie(value, body.remember ? lifetime : undefined),
@@ -124,7 +154,7 @@ export function createApp(
       }
       if (
         !rate(
-          `session:${digest(token)}`,
+          `session:${session.id}`,
           path.startsWith("/api/gemini/") ? 10 : 60,
         )
       )

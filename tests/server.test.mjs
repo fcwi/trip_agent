@@ -97,7 +97,7 @@ test("authentication, cookie, fixed upstream, redaction, logout and throttling",
     const cookie = login.headers.get("set-cookie");
     assert.match(cookie, /HttpOnly/);
     assert.match(cookie, /SameSite=Strict/);
-    assert.match(cookie, /Max-Age=604800/);
+    assert.match(cookie, /Max-Age=2592000/);
     const config = await login.text();
     assert.ok(!config.includes(env.GEMINI_API_KEY));
     assert.ok(!config.includes(env.GAS_TOKEN));
@@ -161,14 +161,25 @@ test("authentication, cookie, fixed upstream, redaction, logout and throttling",
     const rejection = await rejected.json();
     assert.equal(rejection.code, "GROUNDING_REQUEST_FAILED");
     assert.ok(!JSON.stringify(rejection).includes(env.GEMINI_API_KEY));
-    testTime += 8 * 86400 * 1000;
+    rejectGrounding = false;
+    testTime += 29 * 86400 * 1000;
+    assert.equal(
+      (await post("/api/gas", { action: "getAll" }, cookie)).status,
+      200,
+    );
+    testTime += 2 * 86400 * 1000;
     assert.equal(
       (await post("/api/gas", { action: "getAll" }, cookie)).status,
       401,
     );
-    assert.equal((await post("/api/logout", {}, cookie)).status, 200);
+    const freshLogin = await post("/api/login", { password, remember: true });
+    assert.equal(freshLogin.status, 200);
+    const freshCookie = freshLogin.headers.get("set-cookie");
+    const logoutRes = await post("/api/logout", {}, freshCookie);
+    assert.equal(logoutRes.status, 200);
+    assert.match(logoutRes.headers.get("set-cookie"), /Max-Age=0/);
     assert.equal(
-      (await post("/api/gas", { action: "getAll" }, cookie)).status,
+      (await post("/api/gas", { action: "getAll" }, freshCookie)).status,
       401,
     );
     for (let i = 0; i < 5; i++) await post("/api/login", { password: "wrong" });
@@ -213,4 +224,142 @@ test("production entry serves health check and refuses files outside dist", asyn
     assert.equal((await request(path)).status, 404);
   }
   app.close();
+});
+
+test("stateless signed sessions survive restarts, reject tampering, and respect password rotation", async () => {
+  const password = "test-password-only";
+  const env = {
+    APP_ORIGIN: "http://localhost:5173",
+    APP_PASSWORD_HASH: `test:${scryptSync(password, "test", 64).toString("hex")}`,
+    GEMINI_API_KEY: "private-gemini-value",
+  };
+  let testTime = Date.now();
+  const makeRequest =
+    (app) =>
+    (path, options = {}) =>
+      new Promise((resolve) => {
+        const req = Readable.from(
+          options.body ? [Buffer.from(options.body)] : [],
+        );
+        Object.assign(req, {
+          url: path,
+          method: options.method || "GET",
+          headers: Object.fromEntries(
+            Object.entries(options.headers || {}).map(([key, value]) => [
+              key.toLowerCase(),
+              value,
+            ]),
+          ),
+          socket: { remoteAddress: "127.0.0.1" },
+        });
+        const headers = new Headers();
+        const res = {
+          headersSent: false,
+          setHeader(key, value) {
+            headers.set(key, value);
+          },
+          writeHead(status, values) {
+            this.status = status;
+            this.headersSent = true;
+            for (const [key, value] of Object.entries(values))
+              headers.set(key, value);
+          },
+          end(body) {
+            resolve(new Response(body, { status: this.status, headers }));
+          },
+        };
+        app.emit("request", req, res);
+      });
+
+  const app1 = createApp(env, async () => new Response("{}"), () => testTime);
+  const req1 = makeRequest(app1);
+  try {
+    const loginRes = await req1("/api/login", {
+      method: "POST",
+      headers: {
+        Origin: env.APP_ORIGIN,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ password, remember: true }),
+    });
+    assert.equal(loginRes.status, 200);
+    const cookiePair = loginRes.headers.get("set-cookie").split(";")[0];
+
+    const shortLoginRes = await req1("/api/login", {
+      method: "POST",
+      headers: {
+        Origin: env.APP_ORIGIN,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ password, remember: false }),
+    });
+    assert.equal(shortLoginRes.status, 200);
+    const shortSetCookie = shortLoginRes.headers.get("set-cookie");
+    assert.ok(!/Max-Age=/i.test(shortSetCookie));
+    const shortCookiePair = shortSetCookie.split(";")[0];
+
+    // Simulate process restart / Render wake-up with a fresh app instance.
+    const app2 = createApp(env, async () => new Response("{}"), () => testTime);
+    const req2 = makeRequest(app2);
+    try {
+      assert.equal(
+        (await req2("/api/session", { headers: { Cookie: cookiePair } }))
+          .status,
+        200,
+      );
+
+      // Tampering expiry or signature must fail.
+      const parts = cookiePair.slice("trip_session=".length).split(".");
+      const tamperedExpiry = `trip_session=${parts[0]}.${parts[1]}.${Number(parts[2]) + 1000}.${parts[3]}`;
+      const tamperedSig = `trip_session=${parts[0]}.${parts[1]}.${parts[2]}.${"0".repeat(64)}`;
+      assert.equal(
+        (await req2("/api/session", { headers: { Cookie: tamperedExpiry } }))
+          .status,
+        401,
+      );
+      assert.equal(
+        (await req2("/api/session", { headers: { Cookie: tamperedSig } }))
+          .status,
+        401,
+      );
+
+      // Non-remembered session lasts 8h across restarts.
+      testTime += 7 * 3600 * 1000;
+      assert.equal(
+        (await req2("/api/session", { headers: { Cookie: shortCookiePair } }))
+          .status,
+        200,
+      );
+      testTime += 2 * 3600 * 1000;
+      assert.equal(
+        (await req2("/api/session", { headers: { Cookie: shortCookiePair } }))
+          .status,
+        401,
+      );
+    } finally {
+      app2.close();
+    }
+
+    // Rotating APP_PASSWORD_HASH invalidates previously issued cookies.
+    const app3 = createApp(
+      {
+        ...env,
+        APP_PASSWORD_HASH: `test:${scryptSync("new-password", "test", 64).toString("hex")}`,
+      },
+      async () => new Response("{}"),
+      () => testTime,
+    );
+    const req3 = makeRequest(app3);
+    try {
+      assert.equal(
+        (await req3("/api/session", { headers: { Cookie: cookiePair } }))
+          .status,
+        401,
+      );
+    } finally {
+      app3.close();
+    }
+  } finally {
+    app1.close();
+  }
 });
