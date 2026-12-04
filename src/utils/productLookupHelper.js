@@ -201,6 +201,7 @@ export const analyzeProductWithGemini = async ({
   apiKey,
   signal,
   fetchImpl = fetch,
+  preferredModel = null,
 }) => {
   const rawImages =
     Array.isArray(imageDataUrls) && imageDataUrls.length > 0
@@ -234,10 +235,13 @@ export const analyzeProductWithGemini = async ({
     };
   })();
 
-  const attempts = [
-    { model: primaryModel, payload: basePayload },
-    { model: fallbackModel, payload: hydrogenPayload },
-  ];
+  const attempts =
+    preferredModel === "gemini4hydrogen"
+      ? [{ model: MODELS.gemini4hydrogen, payload: hydrogenPayload }]
+      : [
+          { model: primaryModel, payload: basePayload },
+          { model: fallbackModel, payload: hydrogenPayload },
+        ];
 
   let lastError = null;
   for (let i = 0; i < attempts.length; i += 1) {
@@ -257,6 +261,7 @@ export const analyzeProductWithGemini = async ({
         grounding: extractAiGrounding(data),
         compressedImage: compressedImages[0] || null,
         compressedImages,
+        modelId: model.id,
         modelLabel: model.label,
       };
     } catch (error) {

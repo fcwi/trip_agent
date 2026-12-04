@@ -10,6 +10,7 @@ import {
   Search,
   Share2,
   ShoppingBag,
+  Sparkles,
   Wallet,
   X,
 } from "lucide-react";
@@ -154,6 +155,7 @@ export default function ProductLookupModal({
   const [localPrice, setLocalPrice] = useState("");
   const [note, setNote] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDeepAnalyzing, setIsDeepAnalyzing] = useState(false);
   const [isSavingNote, setIsSavingNote] = useState(false);
   const [isSavingFinance, setIsSavingFinance] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -224,13 +226,14 @@ export default function ProductLookupModal({
     setSavedToFinance(false);
   };
 
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (preferredModel = null) => {
     if (images.length === 0 || isAnalyzing) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
     setIsAnalyzing(true);
+    setIsDeepAnalyzing(preferredModel === "gemini4hydrogen");
     setErrorMessage("");
     setSavedToNote(false);
     setSavedToFinance(false);
@@ -245,6 +248,7 @@ export default function ProductLookupModal({
         hasLocationPermission,
         apiKey,
         signal: controller.signal,
+        preferredModel,
       });
       setResult(analysis);
     } catch (error) {
@@ -252,6 +256,7 @@ export default function ProductLookupModal({
       setErrorMessage(error?.message || "商品查詢失敗，請稍後再試");
     } finally {
       setIsAnalyzing(false);
+      setIsDeepAnalyzing(false);
     }
   };
 
@@ -552,14 +557,16 @@ export default function ProductLookupModal({
 
               <button
                 type="button"
-                onClick={handleAnalyze}
+                onClick={() => handleAnalyze()}
                 disabled={isAnalyzing}
                 className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-sm font-bold text-white shadow-md transition-all hover:bg-amber-600 active:scale-[0.99] disabled:opacity-60"
               >
                 {isAnalyzing ? (
                   <>
                     <Loader className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    正在辨識並查證價格與通路…
+                    {isDeepAnalyzing
+                      ? "正在用進階模型深度查證…"
+                      : "正在辨識並查證價格與通路…"}
                   </>
                 ) : (
                   <>
@@ -593,6 +600,28 @@ export default function ProductLookupModal({
               }`}
             >
               {renderStructuredProductText(result.text, isDarkMode)}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                {result.modelId === "gemini-4-hydrogen" ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-300">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    已使用進階模型深度查證
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() => handleAnalyze("gemini4hydrogen")}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                      isDarkMode
+                        ? "border-amber-400/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
+                        : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    辨識不準？用進階模型重查
+                  </button>
+                )}
+              </div>
               <GroundingSources grounding={result.grounding} />
             </div>
           )}

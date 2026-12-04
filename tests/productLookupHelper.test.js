@@ -195,3 +195,31 @@ test("analyzeProductWithGemini surfaces upstreamStatus and upstreamReason diagno
     /404 NOT_FOUND/,
   );
 });
+
+test("analyzeProductWithGemini supports manual preferredModel gemini4hydrogen", async () => {
+  const calls = [];
+  const hydrogenFetch = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "【商品介紹】\n限定商品" }] } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const result = await analyzeProductWithGemini({
+    imageDataUrls: ["data:image/jpeg;base64,abc="],
+    tripConfig: { title: "東京", currency: { source: "JPY", target: "TWD" } },
+    apiKey: "server",
+    fetchImpl: hydrogenFetch,
+    preferredModel: "gemini4hydrogen",
+  });
+
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /gemini-4-hydrogen/);
+  assert.equal(calls[0].body.generationConfig.temperature, undefined);
+  assert.equal(calls[0].body.generationConfig.thinkingConfig?.thinkingLevel, "LOW");
+  assert.equal(result.modelId, "gemini-4-hydrogen");
+  assert.match(result.text, /限定商品/);
+});
