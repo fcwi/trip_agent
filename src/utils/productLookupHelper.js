@@ -222,26 +222,17 @@ export const analyzeProductWithGemini = async ({
 
   const primaryModel = getModelForTask("product");
   const fallbackModel = MODELS.flashLiteLatest;
-  const searchOnlyPayload = (() => {
-    const rest = { ...basePayload };
-    delete rest.toolConfig;
-    return {
-      ...rest,
-      tools: [{ google_search: {} }],
-    };
-  })();
   const liteSearchPayload = (() => {
-    const genConfig = { ...searchOnlyPayload.generationConfig };
+    const genConfig = { ...basePayload.generationConfig };
     delete genConfig.thinkingConfig;
     return {
-      ...searchOnlyPayload,
+      ...basePayload,
       generationConfig: genConfig,
     };
   })();
 
   const attempts = [
     { model: primaryModel, payload: basePayload },
-    { model: primaryModel, payload: searchOnlyPayload },
     { model: fallbackModel, payload: liteSearchPayload },
   ];
 

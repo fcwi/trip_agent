@@ -23,7 +23,7 @@ test("buildProductLookupPayload includes grounding, low thinking, and optional l
 
   assert.equal(payload.generationConfig.temperature, undefined);
   assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel, "LOW");
-  assert.deepEqual(payload.tools, [{ google_search: {} }, { googleMaps: {} }]);
+  assert.deepEqual(payload.tools, [{ google_search: {} }]);
   assert.equal(payload.contents[0].parts[0].inlineData.mimeType, "image/webp");
   assert.match(payload.contents[0].parts[1].text, /1980 JPY/);
   assert.match(payload.contents[0].parts[1].text, /東京車站伴手禮店/);
@@ -91,22 +91,16 @@ test("formatProductShareText and dataUrlToFile prepare IM share payload cleanly"
   assert.ok(file.size > 0);
 });
 
-test("analyzeProductWithGemini falls back to search-only and flash-lite on 502/grounding failures", async () => {
+test("analyzeProductWithGemini falls back to flash-lite on 502 transient failures", async () => {
   const calls = [];
   const fakeFetch = async (url, options) => {
     calls.push({ url, body: JSON.parse(options.body) });
     if (calls.length === 1) {
       return new Response(
         JSON.stringify({
-          error: "Grounding request failed",
-          code: "GROUNDING_REQUEST_FAILED",
+          error: "Upstream request failed",
+          upstreamStatus: 503,
         }),
-        { status: 502, headers: { "Content-Type": "application/json" } },
-      );
-    }
-    if (calls.length === 2) {
-      return new Response(
-        JSON.stringify({ error: "Upstream request failed" }),
         { status: 502, headers: { "Content-Type": "application/json" } },
       );
     }
@@ -125,16 +119,11 @@ test("analyzeProductWithGemini falls back to search-only and flash-lite on 502/g
     fetchImpl: fakeFetch,
   });
 
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
   assert.match(calls[0].url, /gemini-4-hydrogen/);
-  assert.deepEqual(calls[0].body.tools, [
-    { google_search: {} },
-    { googleMaps: {} },
-  ]);
-  assert.match(calls[1].url, /gemini-4-hydrogen/);
-  assert.deepEqual(calls[1].body.tools, [{ google_search: {} }]);
-  assert.match(calls[2].url, /gemini-flash-lite-latest/);
-  assert.equal(calls[2].body.generationConfig.thinkingConfig, undefined);
+  assert.deepEqual(calls[0].body.tools, [{ google_search: {} }]);
+  assert.match(calls[1].url, /gemini-flash-lite-latest/);
+  assert.equal(calls[1].body.generationConfig.thinkingConfig, undefined);
   assert.match(result.text, /測試商品/);
 });
 

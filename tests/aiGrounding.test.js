@@ -7,14 +7,18 @@ import {
 } from "../src/utils/aiGrounding.js";
 import { extractAiReplyText } from "../src/utils/aiHelpers.js";
 
-test("guide makes Search and Maps available, sending location only with permission and valid coordinates", () => {
+test("guide defaults to google_search without combining googleMaps, and maps mode sends location only with permission and valid coordinates", () => {
   const options = {
     hasLocationPermission: true,
     userWeather: { lat: 35.6, lon: 139.7, loading: false },
   };
-  const result = getGuideGroundingTools(options);
-  assert.deepEqual(result.tools, [{ google_search: {} }, { googleMaps: {} }]);
-  assert.deepEqual(result.toolConfig.retrievalConfig.latLng, {
+  const searchResult = getGuideGroundingTools(options);
+  assert.deepEqual(searchResult.tools, [{ google_search: {} }]);
+  assert.equal(searchResult.toolConfig, undefined);
+
+  const mapsResult = getGuideGroundingTools({ ...options, mode: "maps" });
+  assert.deepEqual(mapsResult.tools, [{ googleMaps: {} }]);
+  assert.deepEqual(mapsResult.toolConfig.retrievalConfig.latLng, {
     latitude: 35.6,
     longitude: 139.7,
   });
@@ -27,7 +31,7 @@ test("guide makes Search and Maps available, sending location only with permissi
     { userWeather: { lat: "35.6", lon: 139.7 } },
   ])
     assert.equal(
-      getGuideGroundingTools({ ...options, ...change }).toolConfig,
+      getGuideGroundingTools({ ...options, mode: "maps", ...change }).toolConfig,
       undefined,
     );
 });

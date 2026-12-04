@@ -1,28 +1,34 @@
 // Tools are available to the guide; Gemini decides whether a turn needs them.
+// Gemini REST API does not allow combining google_search and googleMaps in the same request.
 // Translation and receipt extraction do not use this configuration.
 export function getGuideGroundingTools({
   hasLocationPermission,
   userWeather,
+  mode = "search",
 } = {}) {
-  const result = { tools: [{ google_search: {} }, { googleMaps: {} }] };
-  if (
-    hasLocationPermission &&
-    !userWeather?.loading &&
-    Number.isFinite(userWeather?.lat) &&
-    Number.isFinite(userWeather?.lon) &&
-    Math.abs(userWeather.lat) <= 90 &&
-    Math.abs(userWeather.lon) <= 180
-  ) {
-    result.toolConfig = {
-      retrievalConfig: {
-        latLng: {
-          latitude: userWeather.lat,
-          longitude: userWeather.lon,
+  if (mode === "maps") {
+    const result = { tools: [{ googleMaps: {} }] };
+    if (
+      hasLocationPermission &&
+      !userWeather?.loading &&
+      Number.isFinite(userWeather?.lat) &&
+      Number.isFinite(userWeather?.lon) &&
+      Math.abs(userWeather.lat) <= 90 &&
+      Math.abs(userWeather.lon) <= 180
+    ) {
+      result.toolConfig = {
+        retrievalConfig: {
+          latLng: {
+            latitude: userWeather.lat,
+            longitude: userWeather.lon,
+          },
         },
-      },
-    };
+      };
+    }
+    return result;
   }
-  return result;
+
+  return { tools: [{ google_search: {} }] };
 }
 
 export function safeGroundingUrl(value) {
