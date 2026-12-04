@@ -77,8 +77,8 @@ export const buildProductLookupPayload = ({
     ],
     ...grounding,
     generationConfig: {
-      maxOutputTokens: 2048,
-      thinkingConfig: { thinkingLevel: "LOW" },
+      temperature: 0.2,
+      maxOutputTokens: 1024,
     },
   };
 };
@@ -209,7 +209,7 @@ export const analyzeProductWithGemini = async ({
         ? [imageDataUrl]
         : [];
   const compressedImages = await Promise.all(
-    rawImages.map((img) => compressImageDataUrl(img, 400).catch(() => img)),
+    rawImages.map((img) => compressImageDataUrl(img, 220).catch(() => img)),
   );
   const basePayload = buildProductLookupPayload({
     imageDataUrls: compressedImages,
@@ -221,19 +221,22 @@ export const analyzeProductWithGemini = async ({
   });
 
   const primaryModel = getModelForTask("product");
-  const fallbackModel = MODELS.flashLiteLatest;
-  const liteSearchPayload = (() => {
-    const genConfig = { ...basePayload.generationConfig };
-    delete genConfig.thinkingConfig;
+  const fallbackModel = MODELS.gemini4hydrogen;
+  const hydrogenPayload = (() => {
+    const genConfig = { ...basePayload.generationConfig, maxOutputTokens: 2048 };
+    delete genConfig.temperature;
     return {
       ...basePayload,
-      generationConfig: genConfig,
+      generationConfig: {
+        ...genConfig,
+        thinkingConfig: { thinkingLevel: "LOW" },
+      },
     };
   })();
 
   const attempts = [
     { model: primaryModel, payload: basePayload },
-    { model: fallbackModel, payload: liteSearchPayload },
+    { model: fallbackModel, payload: hydrogenPayload },
   ];
 
   let lastError = null;

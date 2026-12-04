@@ -183,10 +183,10 @@ test("buildAiChatPayload builds translate vs guide payloads equivalently", () =>
   assert.match(logs.join("\n"), /Search Filter/);
 });
 
-test("uses Gemini Flash-Lite (Latest) with current search tools only when needed and routes guide/product to Gemini 4 Hydrogen", () => {
+test("uses Gemini Flash-Lite (Latest) for product/translate/receipt and routes guide to Gemini 4 Hydrogen", () => {
   assert.equal(getActiveModel().id, "gemini-flash-lite-latest");
   assert.equal(getModelForTask("guide").id, "gemini-4-hydrogen");
-  assert.equal(getModelForTask("product").id, "gemini-4-hydrogen");
+  assert.equal(getModelForTask("product").id, "gemini-flash-lite-latest");
   assert.equal(getModelForTask("translate").id, "gemini-flash-lite-latest");
   assert.equal(getModelForTask("receipt").id, "gemini-flash-lite-latest");
   assert.deepEqual(getSearchTools("附近的餐廳在哪裡？"), {

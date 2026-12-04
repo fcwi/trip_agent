@@ -28,6 +28,109 @@ import {
 } from "../utils/financeHelper.js";
 import GroundingSources from "./AI/GroundingSources.jsx";
 
+const SECTION_BADGE_STYLES = [
+  "bg-amber-500/15 text-amber-800 dark:bg-amber-400/20 dark:text-amber-200",
+  "bg-sky-500/15 text-sky-800 dark:bg-sky-400/20 dark:text-sky-200",
+  "bg-emerald-500/15 text-emerald-800 dark:bg-emerald-400/20 dark:text-emerald-200",
+];
+
+function renderInlineBold(text) {
+  return String(text || "")
+    .split(/(\*\*[^*]+\*\*)/g)
+    .map((part, idx) => {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        return (
+          <strong key={idx} className="font-bold">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return part;
+    });
+}
+
+function renderStructuredProductText(text, isDarkMode) {
+  const lines = String(text || "").split(/\r?\n/);
+  const sections = [];
+  let current = { title: "", items: [] };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const headingMatch = trimmed.match(/^【([^】]+)】(.*)$/);
+    if (headingMatch) {
+      if (current.title || current.items.length > 0) {
+        sections.push(current);
+      }
+      current = { title: headingMatch[1].trim(), items: [] };
+      const trailing = headingMatch[2].trim();
+      if (trailing) {
+        current.items.push({ type: "text", text: trailing });
+      }
+      continue;
+    }
+    const bulletMatch = rawLine.match(/^(\s*)[-*•]\s+(.+)$/);
+    if (bulletMatch) {
+      current.items.push({
+        type: "bullet",
+        nested: bulletMatch[1].length >= 2,
+        text: bulletMatch[2].trim(),
+      });
+    } else {
+      current.items.push({ type: "text", text: trimmed });
+    }
+  }
+  if (current.title || current.items.length > 0) {
+    sections.push(current);
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {sections.map((section, sectionIndex) => (
+        <div
+          key={`${section.title || "intro"}-${sectionIndex}`}
+          className={`rounded-xl border p-3 ${
+            isDarkMode
+              ? "border-white/10 bg-neutral-900/50"
+              : "border-stone-200/80 bg-white/90"
+          }`}
+        >
+          {section.title && (
+            <div className="mb-2">
+              <span
+                className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-extrabold ${
+                  SECTION_BADGE_STYLES[sectionIndex % SECTION_BADGE_STYLES.length]
+                }`}
+              >
+                {section.title}
+              </span>
+            </div>
+          )}
+          <div className="space-y-1.5 text-[13px] leading-relaxed">
+            {section.items.map((item, itemIndex) =>
+              item.type === "bullet" ? (
+                <div
+                  key={itemIndex}
+                  className={`flex items-start gap-2 ${item.nested ? "pl-4 opacity-90" : ""}`}
+                >
+                  <span aria-hidden="true" className="mt-0.5 text-amber-500">
+                    •
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    {renderInlineBold(item.text)}
+                  </div>
+                </div>
+              ) : (
+                <p key={itemIndex}>{renderInlineBold(item.text)}</p>
+              ),
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function ProductLookupModal({
   isOpen,
   onClose,
@@ -483,13 +586,13 @@ export default function ProductLookupModal({
 
           {result?.text && (
             <div
-              className={`space-y-2 rounded-xl border p-3.5 text-sm leading-relaxed whitespace-pre-wrap ${
+              className={`space-y-2.5 rounded-xl border p-3 text-sm leading-relaxed ${
                 isDarkMode
                   ? "border-neutral-700 bg-neutral-800/70 text-neutral-100"
                   : "border-stone-200 bg-stone-50 text-stone-800"
               }`}
             >
-              <div>{result.text}</div>
+              {renderStructuredProductText(result.text, isDarkMode)}
               <GroundingSources grounding={result.grounding} />
             </div>
           )}

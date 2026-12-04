@@ -9,7 +9,7 @@ import {
   formatProductShareText,
 } from "../src/utils/productLookupHelper.js";
 
-test("buildProductLookupPayload includes grounding, low thinking, and optional local price", () => {
+test("buildProductLookupPayload includes grounding, fast flash-lite config, and optional local price", () => {
   const payload = buildProductLookupPayload({
     imageDataUrl: "data:image/webp;base64,UklGRg==",
     localPrice: "1980",
@@ -21,8 +21,9 @@ test("buildProductLookupPayload includes grounding, low thinking, and optional l
     hasLocationPermission: false,
   });
 
-  assert.equal(payload.generationConfig.temperature, undefined);
-  assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel, "LOW");
+  assert.equal(payload.generationConfig.temperature, 0.2);
+  assert.equal(payload.generationConfig.maxOutputTokens, 1024);
+  assert.equal(payload.generationConfig.thinkingConfig, undefined);
   assert.deepEqual(payload.tools, [{ google_search: {} }]);
   assert.equal(payload.contents[0].parts[0].inlineData.mimeType, "image/webp");
   assert.match(payload.contents[0].parts[1].text, /1980 JPY/);
@@ -91,7 +92,7 @@ test("formatProductShareText and dataUrlToFile prepare IM share payload cleanly"
   assert.ok(file.size > 0);
 });
 
-test("analyzeProductWithGemini falls back to flash-lite on 502 transient failures", async () => {
+test("analyzeProductWithGemini falls back to gemini-4-hydrogen on 502 transient failures", async () => {
   const calls = [];
   const fakeFetch = async (url, options) => {
     calls.push({ url, body: JSON.parse(options.body) });
@@ -120,10 +121,11 @@ test("analyzeProductWithGemini falls back to flash-lite on 502 transient failure
   });
 
   assert.equal(calls.length, 2);
-  assert.match(calls[0].url, /gemini-4-hydrogen/);
+  assert.match(calls[0].url, /gemini-flash-lite-latest/);
   assert.deepEqual(calls[0].body.tools, [{ google_search: {} }]);
-  assert.match(calls[1].url, /gemini-flash-lite-latest/);
-  assert.equal(calls[1].body.generationConfig.thinkingConfig, undefined);
+  assert.match(calls[1].url, /gemini-4-hydrogen/);
+  assert.equal(calls[1].body.generationConfig.temperature, undefined);
+  assert.equal(calls[1].body.generationConfig.thinkingConfig?.thinkingLevel, "LOW");
   assert.match(result.text, /測試商品/);
 });
 

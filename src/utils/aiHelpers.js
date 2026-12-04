@@ -13,6 +13,7 @@ import { buildGeminiGenerateContentRequest } from "./geminiClient.js";
 // 可選值："flashLiteLatest" | "gemini35lite" | "gemini38flash" | "gemini4hydrogen"
 export const ACTIVE_MODEL = "flashLiteLatest";
 export const GUIDE_MODEL = "gemini4hydrogen";
+export const PRODUCT_MODEL = "flashLiteLatest";
 export const TRANSLATE_MODEL = "flashLiteLatest";
 export const RECEIPT_MODEL = "flashLiteLatest";
 
@@ -57,8 +58,8 @@ export function getActiveModel() {
 
 /**
  * 依功能任務取得對應的模型設定
- * - guide / product → Gemini 4 Hydrogen (高準確度與低幻覺)
- * - translate / receipt → Gemini Flash-Lite Latest (高速低成本)
+ * - guide → Gemini 4 Hydrogen (高準確度與低幻覺)
+ * - product / translate / receipt → Gemini Flash-Lite Latest (高速低成本)
  * @param {"guide"|"product"|"translate"|"receipt"} [task="guide"]
  * @returns {{ id: string, label: string, searchToolType: string }}
  */
@@ -69,7 +70,10 @@ export function getModelForTask(task = "guide") {
   if (task === "receipt") {
     return MODELS[RECEIPT_MODEL] || MODELS.flashLiteLatest;
   }
-  if (task === "guide" || task === "product") {
+  if (task === "product") {
+    return MODELS[PRODUCT_MODEL] || MODELS.flashLiteLatest;
+  }
+  if (task === "guide") {
     return MODELS[GUIDE_MODEL] || MODELS.gemini4hydrogen;
   }
   return getActiveModel();
