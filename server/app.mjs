@@ -135,10 +135,10 @@ export function createApp(
       if (path.startsWith("/api/gemini/")) {
         const model = path.slice("/api/gemini/".length);
         const models = [
+          "gemini-flash-lite-latest",
           "gemini-3.5-flash-lite",
-          "gemini-3-flash-preview",
-          "gemini-3.1-flash-lite-preview",
-          "gemini-2.5-flash-lite-preview-09-2025",
+          "gemini-3.8-flash",
+          "gemini-4-hydrogen",
         ];
         if (!models.includes(model))
           return send(400, { error: "Invalid model" });

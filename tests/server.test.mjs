@@ -113,7 +113,7 @@ test("authentication, cookie, fixed upstream, redaction, logout and throttling",
     assert.equal(calls[0].url, env.GAS_URL);
     assert.equal(JSON.parse(calls[0].body).token, env.GAS_TOKEN);
     const gemini = await post(
-      "/api/gemini/gemini-3.5-flash-lite",
+      "/api/gemini/gemini-flash-lite-latest",
       {
         contents: [],
         tools: [{ google_search: {} }, { googleMaps: {} }],
@@ -136,8 +136,14 @@ test("authentication, cookie, fixed upstream, redaction, logout and throttling",
     );
     assert.equal(
       calls[1].url,
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
     );
+    const invalidModel = await post(
+      "/api/gemini/gemini-2.5-flash-lite-preview-09-2025",
+      { contents: [] },
+      cookie,
+    );
+    assert.equal(invalidModel.status, 400);
     gasErrorCode = "SCHEMA_MISMATCH";
     const schemaError = await post("/api/gas", { action: "getAll" }, cookie);
     assert.deepEqual(await schemaError.json(), {
@@ -147,7 +153,7 @@ test("authentication, cookie, fixed upstream, redaction, logout and throttling",
     gasErrorCode = "";
     rejectGrounding = true;
     const rejected = await post(
-      "/api/gemini/gemini-3.5-flash-lite",
+      "/api/gemini/gemini-flash-lite-latest",
       { contents: [], tools: [{ googleMaps: {} }] },
       cookie,
     );

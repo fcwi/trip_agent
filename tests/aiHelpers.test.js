@@ -180,8 +180,8 @@ test("buildAiChatPayload builds translate vs guide payloads equivalently", () =>
   assert.match(logs.join("\n"), /Search Filter/);
 });
 
-test("uses Gemini 3.5 Flash-Lite with current search tools only when needed", () => {
-  assert.equal(getActiveModel().id, "gemini-3.5-flash-lite");
+test("uses Gemini Flash-Lite (Latest) with current search tools only when needed", () => {
+  assert.equal(getActiveModel().id, "gemini-flash-lite-latest");
   assert.deepEqual(getSearchTools("附近的餐廳在哪裡？"), {
     tools: [{ google_search: {} }],
   });

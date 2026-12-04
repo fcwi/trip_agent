@@ -10,8 +10,8 @@ import { buildGeminiGenerateContentRequest } from "./geminiClient.js";
 // =============================================
 // 🔧 模型切換設定 — 修改這裡即可一鍵切換
 // =============================================
-// 可選值："gemini35lite" | "gemini3flash" | "gemini31lite" | "gemini25lite"
-export const ACTIVE_MODEL = "gemini35lite";
+// 可選值："flashLiteLatest" | "gemini35lite" | "gemini38flash" | "gemini4hydrogen"
+export const ACTIVE_MODEL = "flashLiteLatest";
 
 /**
  * 模型定義表
@@ -22,24 +22,24 @@ export const ACTIVE_MODEL = "gemini35lite";
  *     "basic"     → google_search (簡易版，無動態閾值)
  */
 export const MODELS = {
+  flashLiteLatest: {
+    id: "gemini-flash-lite-latest",
+    label: "Gemini Flash-Lite (Latest)",
+    searchToolType: "basic",
+  },
   gemini35lite: {
     id: "gemini-3.5-flash-lite",
     label: "Gemini 3.5 Flash-Lite",
     searchToolType: "basic",
   },
-  gemini3flash: {
-    id: "gemini-3-flash-preview",
-    label: "Gemini 3 Flash",
-    searchToolType: "retrieval",
+  gemini38flash: {
+    id: "gemini-3.8-flash",
+    label: "Gemini 3.8 Flash",
+    searchToolType: "basic",
   },
-  gemini31lite: {
-    id: "gemini-3.1-flash-lite-preview",
-    label: "Gemini 3.1 Flash Lite",
-    searchToolType: "retrieval",
-  },
-  gemini25lite: {
-    id: "gemini-2.5-flash-lite-preview-09-2025",
-    label: "Gemini 2.5 Flash Lite",
+  gemini4hydrogen: {
+    id: "gemini-4-hydrogen",
+    label: "Gemini 4 Hydrogen",
     searchToolType: "basic",
   },
 };
@@ -49,7 +49,7 @@ export const MODELS = {
  * @returns {{ id: string, label: string, searchToolType: string }}
  */
 export function getActiveModel() {
-  return MODELS[ACTIVE_MODEL] || MODELS.gemini35lite;
+  return MODELS[ACTIVE_MODEL] || MODELS.flashLiteLatest;
 }
 
 /**
