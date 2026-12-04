@@ -15,6 +15,7 @@ import {
   X,
   LogOut,
   MapPin,
+  MoreHorizontal,
   Wallet,
   Plus,
   Check,
@@ -30,8 +31,6 @@ import {
   ShoppingBag,
   Users,
   Calendar,
-  CheckCircle2,
-  Circle,
 } from "lucide-react";
 import {
   uploadToGAS,
@@ -92,6 +91,22 @@ const RecordSyncIndicator = ({ synced, syncing, syncError }) => {
         aria-hidden="true"
       />
     </span>
+  );
+};
+
+const RecordActions = ({ isNote, children }) => {
+  if (!isNote) return children;
+
+  return (
+    <details name="journal-note-actions" className="w-11 shrink-0 self-start">
+      <summary
+        aria-label="更多記事操作"
+        className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-stone-500 hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:text-neutral-400 dark:hover:bg-white/10 [&::-webkit-details-marker]:hidden"
+      >
+        <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+      </summary>
+      {children}
+    </details>
   );
 };
 
@@ -2510,60 +2525,12 @@ const FinanceScreen = ({
                               /* === 記事模式 === */
                               <>
                                 {record.content && (
-                                  <div className="flex items-start gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={async () => {
-                                        const nextCompleted = !record.completed;
-                                        const updated = {
-                                          ...record,
-                                          completed: nextCompleted,
-                                        };
-                                        setRecords((prev) =>
-                                          prev.map((r) =>
-                                            r.id === record.id ? updated : r,
-                                          ),
-                                        );
-                                        await financeDB
-                                          .saveRecord({
-                                            ...updated,
-                                            image: null,
-                                            syncing: false,
-                                          })
-                                          .catch(() => {});
-                                      }}
-                                      aria-label={
-                                        record.completed
-                                          ? "標記為未完成"
-                                          : "標記為已完成"
-                                      }
-                                      className={`mt-0.5 flex-shrink-0 transition-colors ${
-                                        record.completed
-                                          ? "text-emerald-500"
-                                          : isDarkMode
-                                            ? "text-neutral-400 hover:text-emerald-400"
-                                            : "text-stone-400 hover:text-emerald-600"
-                                      }`}
-                                    >
-                                      {record.completed ? (
-                                        <CheckCircle2 className="w-4 h-4" />
-                                      ) : (
-                                        <Circle className="w-4 h-4" />
-                                      )}
-                                    </button>
-                                    <div
-                                      className={`flex-1 min-w-0 text-sm break-words ${theme.text} ${
-                                        record.completed
-                                          ? "line-through opacity-60"
-                                          : ""
-                                      }`}
-                                    >
-                                      <StructuredNoteText
-                                        text={record.content}
-                                        isDarkMode={isDarkMode}
-                                        collapsible
-                                      />
-                                    </div>
+                                  <div className={`min-w-0 text-sm break-words ${theme.text}`}>
+                                    <StructuredNoteText
+                                      text={record.content}
+                                      isDarkMode={isDarkMode}
+                                      collapsible
+                                    />
                                   </div>
                                 )}
                                 {record.image && (
@@ -2604,28 +2571,30 @@ const FinanceScreen = ({
 
                         {/* 3. 操作按鈕區域 */}
                         {record.user?.name === user.name && (
-                          <div className="journal-record-actions flex shrink-0 flex-col justify-center gap-2 opacity-100 transition-opacity duration-200">
-                            <button
-                              type="button"
-                              onClick={() => startEditing(record)}
-                              aria-label="編輯紀錄"
-                              className={`p-2 rounded-full border transition-colors shadow-sm ${isDarkMode ? "bg-neutral-800 border-neutral-700 hover:text-sky-400 hover:border-sky-500" : "bg-white border-stone-200 hover:text-sky-600 hover:border-sky-400"}`}
-                              title="編輯"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleDelete(record.id, record.type)
-                              }
-                              aria-label="刪除紀錄"
-                              className={`p-2 rounded-full border transition-colors shadow-sm ${isDarkMode ? "bg-neutral-800 border-neutral-700 hover:text-red-400 hover:border-red-500" : "bg-white border-stone-200 hover:text-red-600 hover:border-red-400"}`}
-                              title="刪除"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                          <RecordActions isNote={record.type === "note"}>
+                            <div className="journal-record-actions flex shrink-0 flex-col justify-center gap-2 opacity-100 transition-opacity duration-200">
+                              <button
+                                type="button"
+                                onClick={() => startEditing(record)}
+                                aria-label="編輯紀錄"
+                                className={`flex items-center justify-center p-2 rounded-full border transition-colors shadow-sm ${isDarkMode ? "bg-neutral-800 border-neutral-700 hover:text-sky-400 hover:border-sky-500" : "bg-white border-stone-200 hover:text-sky-600 hover:border-sky-400"}`}
+                                title="編輯"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDelete(record.id, record.type)
+                                }
+                                aria-label="刪除紀錄"
+                                className={`flex items-center justify-center p-2 rounded-full border transition-colors shadow-sm ${isDarkMode ? "bg-neutral-800 border-neutral-700 hover:text-red-400 hover:border-red-500" : "bg-white border-stone-200 hover:text-red-600 hover:border-red-400"}`}
+                                title="刪除"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </RecordActions>
                         )}
                       </div>
                     ))}
