@@ -28,109 +28,7 @@ import {
   saveExternalNoteRecord,
 } from "../utils/financeHelper.js";
 import GroundingSources from "./AI/GroundingSources.jsx";
-
-const SECTION_BADGE_STYLES = [
-  "bg-amber-500/15 text-amber-800 dark:bg-amber-400/20 dark:text-amber-200",
-  "bg-sky-500/15 text-sky-800 dark:bg-sky-400/20 dark:text-sky-200",
-  "bg-emerald-500/15 text-emerald-800 dark:bg-emerald-400/20 dark:text-emerald-200",
-];
-
-function renderInlineBold(text) {
-  return String(text || "")
-    .split(/(\*\*[^*]+\*\*)/g)
-    .map((part, idx) => {
-      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-        return (
-          <strong key={idx} className="font-bold">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      return part;
-    });
-}
-
-function renderStructuredProductText(text, isDarkMode) {
-  const lines = String(text || "").split(/\r?\n/);
-  const sections = [];
-  let current = { title: "", items: [] };
-
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    if (!trimmed) continue;
-    const headingMatch = trimmed.match(/^【([^】]+)】(.*)$/);
-    if (headingMatch) {
-      if (current.title || current.items.length > 0) {
-        sections.push(current);
-      }
-      current = { title: headingMatch[1].trim(), items: [] };
-      const trailing = headingMatch[2].trim();
-      if (trailing) {
-        current.items.push({ type: "text", text: trailing });
-      }
-      continue;
-    }
-    const bulletMatch = rawLine.match(/^(\s*)[-*•]\s+(.+)$/);
-    if (bulletMatch) {
-      current.items.push({
-        type: "bullet",
-        nested: bulletMatch[1].length >= 2,
-        text: bulletMatch[2].trim(),
-      });
-    } else {
-      current.items.push({ type: "text", text: trimmed });
-    }
-  }
-  if (current.title || current.items.length > 0) {
-    sections.push(current);
-  }
-
-  return (
-    <div className="space-y-2.5">
-      {sections.map((section, sectionIndex) => (
-        <div
-          key={`${section.title || "intro"}-${sectionIndex}`}
-          className={`rounded-xl border p-3 ${
-            isDarkMode
-              ? "border-white/10 bg-neutral-900/50"
-              : "border-stone-200/80 bg-white/90"
-          }`}
-        >
-          {section.title && (
-            <div className="mb-2">
-              <span
-                className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-extrabold ${
-                  SECTION_BADGE_STYLES[sectionIndex % SECTION_BADGE_STYLES.length]
-                }`}
-              >
-                {section.title}
-              </span>
-            </div>
-          )}
-          <div className="space-y-1.5 text-[13px] leading-relaxed">
-            {section.items.map((item, itemIndex) =>
-              item.type === "bullet" ? (
-                <div
-                  key={itemIndex}
-                  className={`flex items-start gap-2 ${item.nested ? "pl-4 opacity-90" : ""}`}
-                >
-                  <span aria-hidden="true" className="mt-0.5 text-amber-500">
-                    •
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {renderInlineBold(item.text)}
-                  </div>
-                </div>
-              ) : (
-                <p key={itemIndex}>{renderInlineBold(item.text)}</p>
-              ),
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+import StructuredNoteText from "./StructuredNoteText.jsx";
 
 export default function ProductLookupModal({
   isOpen,
@@ -599,7 +497,26 @@ export default function ProductLookupModal({
                   : "border-stone-200 bg-stone-50 text-stone-800"
               }`}
             >
-              {renderStructuredProductText(result.text, isDarkMode)}
+              {isDeepAnalyzing && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold ${
+                    isDarkMode
+                      ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                      : "border-amber-300 bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  <Loader className="h-3.5 w-3.5 animate-spin flex-none" aria-hidden="true" />
+                  <span>正在以進階模型（Gemini 4 Hydrogen）深度重查，請稍候…</span>
+                </div>
+              )}
+              <div className={isDeepAnalyzing ? "opacity-50 transition-opacity" : ""}>
+                <StructuredNoteText
+                  text={result.text}
+                  isDarkMode={isDarkMode}
+                />
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 {result.modelId === "gemini-4-hydrogen" ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-300">
@@ -610,15 +527,25 @@ export default function ProductLookupModal({
                   <button
                     type="button"
                     disabled={isAnalyzing}
+                    aria-busy={isDeepAnalyzing}
                     onClick={() => handleAnalyze("gemini4hydrogen")}
-                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-all active:scale-95 disabled:opacity-75 ${
                       isDarkMode
                         ? "border-amber-400/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
                         : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
                     }`}
                   >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    辨識不準？用進階模型重查
+                    {isDeepAnalyzing ? (
+                      <>
+                        <Loader className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <span>正在用進階模型深度重查中…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>辨識不準？用進階模型重查</span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>

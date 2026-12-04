@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import useSwipeGesture from "../hooks/useSwipeGesture.js";
+import StructuredNoteText from "./StructuredNoteText.jsx";
 import { usePanelViewport } from "../hooks/usePanelViewport.js";
 import { createPortal } from "react-dom";
 import {
@@ -2551,13 +2552,17 @@ const FinanceScreen = ({
                                       )}
                                     </button>
                                     <div
-                                      className={`flex-1 min-w-0 text-sm break-words whitespace-pre-wrap ${theme.text} ${
+                                      className={`flex-1 min-w-0 text-sm break-words ${theme.text} ${
                                         record.completed
                                           ? "line-through opacity-60"
                                           : ""
                                       }`}
                                     >
-                                      {record.content}
+                                      <StructuredNoteText
+                                        text={record.content}
+                                        isDarkMode={isDarkMode}
+                                        collapsible
+                                      />
                                     </div>
                                   </div>
                                 )}
