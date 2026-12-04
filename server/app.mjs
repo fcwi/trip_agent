@@ -193,6 +193,24 @@ export function createApp(
         signal: AbortSignal.timeout(55000),
       });
       if (!upstream.ok) {
+        const upstreamBody = await upstream.json().catch(() => null);
+        const allowedReasons = [
+          "INVALID_ARGUMENT",
+          "PERMISSION_DENIED",
+          "NOT_FOUND",
+          "RESOURCE_EXHAUSTED",
+          "FAILED_PRECONDITION",
+          "INTERNAL",
+          "UNAVAILABLE",
+          "DEADLINE_EXCEEDED",
+        ];
+        const rawReason = upstreamBody?.error?.status;
+        const upstreamReason = allowedReasons.includes(rawReason)
+          ? rawReason
+          : undefined;
+        console.error(
+          `[api] ${path} upstream=${upstream.status} reason=${upstreamReason || "UNKNOWN"}`,
+        );
         const groundingRequest =
           path.startsWith("/api/gemini/") &&
           Array.isArray(body.tools) &&
@@ -201,8 +219,14 @@ export function createApp(
           return send(502, {
             error: "Grounding request failed",
             code: "GROUNDING_REQUEST_FAILED",
+            upstreamStatus: upstream.status,
+            ...(upstreamReason ? { upstreamReason } : {}),
           });
-        return send(502, { error: "Upstream request failed" });
+        return send(502, {
+          error: "Upstream request failed",
+          upstreamStatus: upstream.status,
+          ...(upstreamReason ? { upstreamReason } : {}),
+        });
       }
       const data = await upstream.json();
       // Never relay upstream error text or accidentally echoed credentials.
@@ -237,8 +261,14 @@ export function createApp(
         output = output.split(secret).join("[redacted]");
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(output);
-    } catch {
-      if (!res.headersSent) send(502, { error: "Request failed" });
+    } catch (err) {
+      console.error("[api] proxy error", req?.url || "", err?.name || "Error");
+      if (!res.headersSent)
+        send(502, {
+          error: "Request failed",
+          upstreamReason:
+            err?.name === "TimeoutError" ? "DEADLINE_EXCEEDED" : "PROXY_ERROR",
+        });
       else res.end();
     }
   });

@@ -160,3 +160,47 @@ test("analyzeProductWithGemini does not retry on 401 and returns clear Chinese e
   );
   assert.equal(count, 1);
 });
+
+test("analyzeProductWithGemini surfaces upstreamStatus and upstreamReason diagnostics", async () => {
+  const quotaFetch = async () =>
+    new Response(
+      JSON.stringify({
+        error: "Upstream request failed",
+        upstreamStatus: 429,
+        upstreamReason: "RESOURCE_EXHAUSTED",
+      }),
+      { status: 502, headers: { "Content-Type": "application/json" } },
+    );
+
+  await assert.rejects(
+    () =>
+      analyzeProductWithGemini({
+        imageDataUrls: ["data:image/jpeg;base64,abc="],
+        tripConfig: { title: "東京", currency: { source: "JPY", target: "TWD" } },
+        apiKey: "server",
+        fetchImpl: quotaFetch,
+      }),
+    /429 RESOURCE_EXHAUSTED/,
+  );
+
+  const notFoundFetch = async () =>
+    new Response(
+      JSON.stringify({
+        error: "Upstream request failed",
+        upstreamStatus: 404,
+        upstreamReason: "NOT_FOUND",
+      }),
+      { status: 502, headers: { "Content-Type": "application/json" } },
+    );
+
+  await assert.rejects(
+    () =>
+      analyzeProductWithGemini({
+        imageDataUrls: ["data:image/jpeg;base64,abc="],
+        tripConfig: { title: "東京", currency: { source: "JPY", target: "TWD" } },
+        apiKey: "server",
+        fetchImpl: notFoundFetch,
+      }),
+    /404 NOT_FOUND/,
+  );
+});

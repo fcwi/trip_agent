@@ -84,14 +84,33 @@ export const buildProductLookupPayload = ({
   };
 };
 
-const mapProductLookupHttpError = (status, code) => {
+const mapProductLookupHttpError = (
+  status,
+  code,
+  upstreamStatus,
+  upstreamReason,
+) => {
   if (status === 401) return "登入已逾時，請重新解鎖行程後再試";
   if (status === 413) return "商品照片檔案過大，請重新拍攝或減少張數";
-  if (status === 429) return "查詢次數較頻繁，請稍候幾秒再試";
-  if (code === "GROUNDING_REQUEST_FAILED") {
-    return "商品搜尋服務暫時無法使用，請稍後再試";
+  if (
+    status === 429 ||
+    upstreamStatus === 429 ||
+    upstreamReason === "RESOURCE_EXHAUSTED"
+  ) {
+    return "Gemini API 或搜尋額度已達上限（429 RESOURCE_EXHAUSTED）";
   }
-  return "商品查詢暫時失敗，請稍後再試";
+  if (upstreamStatus === 404 || upstreamReason === "NOT_FOUND") {
+    return "找不到指定的 AI 模型（404 NOT_FOUND）";
+  }
+  const detail = [upstreamStatus, upstreamReason].filter(Boolean).join(" ");
+  if (code === "GROUNDING_REQUEST_FAILED") {
+    return detail
+      ? `商品搜尋服務暫時無法使用（代碼 ${detail}）`
+      : "商品搜尋服務暫時無法使用，請稍後再試";
+  }
+  return detail
+    ? `商品查詢失敗（代碼 ${detail}）`
+    : "商品查詢暫時失敗，請稍後再試";
 };
 
 const postProductLookupRequest = async ({
@@ -125,11 +144,25 @@ const postProductLookupRequest = async ({
     });
     if (response.ok) return await response.json();
     const failure = await response.json().catch(() => ({}));
+    const upstreamStatus = Number.isFinite(failure?.upstreamStatus)
+      ? failure.upstreamStatus
+      : undefined;
+    const upstreamReason =
+      typeof failure?.upstreamReason === "string"
+        ? failure.upstreamReason
+        : undefined;
     const error = new Error(
-      mapProductLookupHttpError(response.status, failure?.code),
+      mapProductLookupHttpError(
+        response.status,
+        failure?.code,
+        upstreamStatus,
+        upstreamReason,
+      ),
     );
     error.status = response.status;
     error.code = failure?.code;
+    error.upstreamStatus = upstreamStatus;
+    error.upstreamReason = upstreamReason;
     error.serverError = failure?.error;
     throw error;
   } catch (error) {

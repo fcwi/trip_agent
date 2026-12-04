@@ -1,5 +1,5 @@
-import React from "react";
-import { BookOpen, Eye, Sparkles } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { BookOpen, Check, ChevronDown, Eye, Sparkles } from "lucide-react";
 
 const MODE_OPTIONS = [
   {
@@ -23,31 +23,86 @@ const MODE_OPTIONS = [
 ];
 
 export default function ViewModeBar({ viewMode = "standard", onRequestModeChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (!containerRef.current?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
   if (typeof onRequestModeChange !== "function") return null;
 
   return (
-    <section className="view-mode-bar" aria-label="閱讀模式選擇">
-      {MODE_OPTIONS.map(({ id, label, sub, icon }) => {
-        const isActive = viewMode === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            className="view-mode-bar__btn"
-            aria-pressed={isActive}
-            onClick={() => onRequestModeChange(id)}
-          >
-            <span className="flex items-center gap-1.5">
-              {React.createElement(icon, {
-                "aria-hidden": true,
-                className: "h-4 w-4",
-              })}
-              <span>{label}</span>
-            </span>
-            <span className="view-mode-bar__sub">{sub}</span>
-          </button>
-        );
-      })}
-    </section>
+    <div ref={containerRef} className="view-mode-bar-wrap">
+      <button
+        type="button"
+        className="view-mode-trigger"
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        <Eye aria-hidden="true" className="h-4 w-4 opacity-80" />
+        <span>長輩／兒童模式</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-4 w-4 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="menu"
+          aria-label="選擇閱讀模式"
+          className="view-mode-menu"
+        >
+          {MODE_OPTIONS.map(({ id, label, sub, icon }) => {
+            const isActive = viewMode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={isActive}
+                className={`view-mode-menu__item ${isActive ? "is-active" : ""}`}
+                onClick={() => {
+                  setIsOpen(false);
+                  onRequestModeChange(id);
+                }}
+              >
+                <span className="view-mode-menu__icon">
+                  {React.createElement(icon, {
+                    "aria-hidden": true,
+                    className: "h-4 w-4",
+                  })}
+                </span>
+                <span className="view-mode-menu__text">
+                  <strong>{label}</strong>
+                  <small>{sub}</small>
+                </span>
+                {isActive && (
+                  <Check aria-hidden="true" className="h-4 w-4 flex-none" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
