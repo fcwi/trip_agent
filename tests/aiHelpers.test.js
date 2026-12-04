@@ -173,8 +173,8 @@ test("buildAiChatPayload builds translate vs guide payloads equivalently", () =>
     debugLog: (...args) => logs.push(args.join(" ")),
   });
 
-  assert.equal(guide.generationConfig.temperature, 0.2);
-  assert.equal(guide.generationConfig.thinkingConfig?.thinkingLevel, "low");
+  assert.equal(guide.generationConfig.temperature, undefined);
+  assert.equal(guide.generationConfig.thinkingConfig?.thinkingLevel, "LOW");
   assert.match(guide.systemInstruction.parts[0].text, /海雲台/);
   assert.match(guide.systemInstruction.parts[0].text, /ITIN/);
   assert.match(guide.systemInstruction.parts[0].text, /查無此商場確切櫃位與樓層/);

@@ -21,8 +21,8 @@ test("buildProductLookupPayload includes grounding, low thinking, and optional l
     hasLocationPermission: false,
   });
 
-  assert.equal(payload.generationConfig.temperature, 0.2);
-  assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel, "low");
+  assert.equal(payload.generationConfig.temperature, undefined);
+  assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel, "LOW");
   assert.deepEqual(payload.tools, [{ google_search: {} }, { googleMaps: {} }]);
   assert.equal(payload.contents[0].parts[0].inlineData.mimeType, "image/webp");
   assert.match(payload.contents[0].parts[1].text, /1980 JPY/);

@@ -77,9 +77,8 @@ export const buildProductLookupPayload = ({
     ],
     ...grounding,
     generationConfig: {
-      temperature: 0.2,
       maxOutputTokens: 2048,
-      thinkingConfig: { thinkingLevel: "low" },
+      thinkingConfig: { thinkingLevel: "LOW" },
     },
   };
 };

@@ -146,19 +146,25 @@ export function createApp(
           return send(503, { error: "Service unavailable" });
         url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
         headers["x-goog-api-key"] = env.GEMINI_API_KEY;
+        const nextGenConfig = {
+          ...body.generationConfig,
+          candidateCount: 1,
+          maxOutputTokens: Math.min(
+            8192,
+            Math.max(
+              1,
+              Number(body.generationConfig?.maxOutputTokens) || 8192,
+            ),
+          ),
+        };
+        if (model.startsWith("gemini-4-")) {
+          delete nextGenConfig.temperature;
+          delete nextGenConfig.topP;
+          delete nextGenConfig.topK;
+        }
         payload = {
           ...body,
-          generationConfig: {
-            ...body.generationConfig,
-            candidateCount: 1,
-            maxOutputTokens: Math.min(
-              8192,
-              Math.max(
-                1,
-                Number(body.generationConfig?.maxOutputTokens) || 8192,
-              ),
-            ),
-          },
+          generationConfig: nextGenConfig,
         };
       } else if (path === "/api/gas") {
         if (!env.GAS_URL || !env.GAS_TOKEN)
@@ -208,8 +214,19 @@ export function createApp(
         const upstreamReason = allowedReasons.includes(rawReason)
           ? rawReason
           : undefined;
+        let safeUpstreamMsg = String(upstreamBody?.error?.message || "").slice(
+          0,
+          240,
+        );
+        for (const secret of [
+          env.GEMINI_API_KEY,
+          env.GOOGLE_MAPS_API_KEY,
+          env.GAS_TOKEN,
+          env.GAS_URL,
+        ].filter(Boolean))
+          safeUpstreamMsg = safeUpstreamMsg.split(secret).join("[redacted]");
         console.error(
-          `[api] ${path} upstream=${upstream.status} reason=${upstreamReason || "UNKNOWN"}`,
+          `[api] ${path} upstream=${upstream.status} reason=${upstreamReason || "UNKNOWN"}${safeUpstreamMsg ? ` msg=${safeUpstreamMsg}` : ""}`,
         );
         const groundingRequest =
           path.startsWith("/api/gemini/") &&

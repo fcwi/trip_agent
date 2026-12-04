@@ -518,9 +518,8 @@ export function buildAiChatPayload({
     contents: [...history, formatToGeminiPart(userMsg)],
     ...searchTools,
     generationConfig: {
-      temperature: 0.2,
       maxOutputTokens: 8000,
-      thinkingConfig: { thinkingLevel: "low" },
+      thinkingConfig: { thinkingLevel: "LOW" },
     },
   };
 }
