@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import ChatInput from "../ChatInput.jsx";
+import { getSeniorQuickPhrases } from "../../utils/viewMode.js";
 // ChatMessageList 採用 lazy import 以保持原始 App.jsx 的載入邏輯
 const ChatMessageList = React.lazy(() => import("../ChatMessageList.jsx"));
 
@@ -57,6 +58,7 @@ const AIPanel = ({
   handleRetryMessage,
   onSaveToNote,
   savedNoteIds,
+  viewMode = "standard",
 }) => {
   const panelRef = useRef(null);
   usePanelViewport(panelRef, "--chat-viewport-height", "chatKeyboard");
@@ -416,6 +418,26 @@ const AIPanel = ({
           ))}
         </div>
 
+        {/* 長輩模式：常用翻譯大字快捷鍵 */}
+        {viewMode === "senior" && (
+          <div className="senior-quick-phrases" role="group" aria-label="長輩常用翻譯句">
+            {getSeniorQuickPhrases(tripConfig).map((phrase) => (
+              <button
+                key={phrase.id}
+                type="button"
+                className="senior-quick-phrase-chip"
+                disabled={isLoading}
+                onClick={() => {
+                  if (aiMode !== "translate") handleSwitchMode("translate");
+                  handleSendMessage(phrase.prompt);
+                }}
+              >
+                {phrase.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* 訊息輸入區 */}
         <ChatInput
           inputMessage={inputMessage}
@@ -435,6 +457,7 @@ const AIPanel = ({
           isDarkMode={isDarkMode}
           theme={theme}
           tripConfig={aiMode === "translate" ? tripConfig : {}}
+          viewMode={viewMode}
         />
       </div>
     </div>

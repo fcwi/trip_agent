@@ -1,15 +1,21 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
   Hotel,
   ListOrdered,
+  LocateFixed,
+  Maximize2,
   Navigation,
   Phone,
   Shirt,
+  Star,
+  StopCircle,
+  Volume2,
 } from "lucide-react";
 import { JournalTurn } from "./JournalMarks.jsx";
 import JournalSticker from "./JournalSticker.jsx";
@@ -25,6 +31,11 @@ import {
 import { DayStamp } from "./JournalIllustration.jsx";
 import { eventMapUrl } from "../../utils/journalMap.js";
 import { isValidLngLat } from "../../utils/mapHelpers.js";
+import { buildSeniorDaySpeechText } from "../../utils/viewMode.js";
+import { getKidsWeatherOutfitTip } from "../../utils/kidsModeHelpers.js";
+import { speakText, stopSpeaking } from "../../utils/speechHelpers.js";
+import SeniorAddressCardModal from "../SeniorAddressCardModal.jsx";
+import KidsEmergencyCardModal from "../KidsEmergencyCardModal.jsx";
 
 export default function DayItinerary({
   day,
@@ -43,11 +54,21 @@ export default function DayItinerary({
   toggleExpand,
   getMapLink,
   renderMap,
+  viewMode = "standard",
+  isSharing = false,
+  onShareLocation,
+  kidsStamps = {},
+  toggleKidsStamp,
 }) {
   const timelineHeadingRef = useRef(null);
   const routeHeadingRef = useRef(null);
   const [mapStop, setMapStop] = useState(null);
   const [copiedStay, setCopiedStay] = useState(false);
+  const [isSpeakingDay, setIsSpeakingDay] = useState(false);
+  const [isDriverCardOpen, setIsDriverCardOpen] = useState(false);
+  const [isKidsEmergencyOpen, setIsKidsEmergencyOpen] = useState(false);
+
+  useEffect(() => () => stopSpeaking(), []);
   const handleCopyStay = async (text) => {
     if (!text) return;
     try {
@@ -71,7 +92,31 @@ export default function DayItinerary({
   };
   if (!day) return null;
   const selectedEvent = mapStop === null ? null : day.events[mapStop];
-  const showMap = Boolean(day.routeInfo || day.events.length);
+  const showMap = viewMode !== "kids" && Boolean(day.routeInfo || day.events.length);
+  const dayCollectedStamps = day.events.filter(
+    (_, idx) => Boolean(kidsStamps[`${activeDay}-${idx}`]),
+  ).length;
+  const kidsOutfitTip = getKidsWeatherOutfitTip(
+    displayWeather,
+    tripConfig.artwork?.season,
+  );
+  const handleToggleDaySpeech = () => {
+    if (isSpeakingDay) {
+      stopSpeaking();
+      setIsSpeakingDay(false);
+      return;
+    }
+    const speech = buildSeniorDaySpeechText({
+      day,
+      locationName,
+      displayWeather,
+    });
+    speakText(speech, {
+      onStart: () => setIsSpeakingDay(true),
+      onEnd: () => setIsSpeakingDay(false),
+      onError: () => setIsSpeakingDay(false),
+    });
+  };
   const legendCategories = Object.keys(EVENT_CATEGORY_LABELS).filter((cat) =>
     day.events.some((event) => resolveEventCategory(event) === cat),
   );
@@ -181,26 +226,89 @@ export default function DayItinerary({
               ))}
           </div>
         </header>
-        <nav className="journal-day-shortcuts" aria-label="當日快速導覽">
-          <button type="button" onClick={() => jumpTo(timelineHeadingRef)}>
-            <ListOrdered aria-hidden="true" />
-            當日安排
-            <JournalTurn aria-hidden="true" />
-          </button>
-          {showMap && (
+        {viewMode === "senior" && (
+          <div className="senior-action-bar" role="region" aria-label="長輩當日工具">
             <button
               type="button"
-              onClick={() => {
-                setMapStop(null);
-                jumpTo(routeHeadingRef);
-              }}
+              onClick={handleToggleDaySpeech}
+              className="senior-action-btn senior-action-btn--secondary"
             >
-              <Navigation aria-hidden="true" />
-              當日路線
+              {isSpeakingDay ? (
+                <>
+                  <StopCircle aria-hidden="true" className="h-5 w-5" />
+                  <span>停止語音朗讀</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 aria-hidden="true" className="h-5 w-5" />
+                  <span>語音朗讀今日行程與天氣</span>
+                </>
+              )}
+            </button>
+            {typeof onShareLocation === "function" && (
+              <button
+                type="button"
+                disabled={isSharing}
+                onClick={onShareLocation}
+                className="senior-action-btn senior-action-btn--primary"
+              >
+                <LocateFixed aria-hidden="true" className="h-5 w-5" />
+                <span>{isSharing ? "正在定位分享…" : "分享我的目前位置"}</span>
+              </button>
+            )}
+          </div>
+        )}
+        {viewMode === "kids" && (
+          <div className="space-y-3">
+            <div className="kids-banner-card flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-black">{kidsOutfitTip.title}</p>
+                <p className="mt-1 text-sm font-bold opacity-90">
+                  {kidsOutfitTip.tip}
+                </p>
+              </div>
+              <span aria-hidden="true" className="text-3xl">
+                {kidsOutfitTip.emoji}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950 dark:border-emerald-600/50 dark:bg-emerald-950/50 dark:text-emerald-100">
+              <span className="flex items-center gap-1.5 text-sm font-black">
+                <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
+                本日探險集章：{dayCollectedStamps} / {day.events.length} 站
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsKidsEmergencyOpen(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-black text-white"
+              >
+                <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
+                走散急救卡
+              </button>
+            </div>
+          </div>
+        )}
+        {viewMode !== "kids" && (
+          <nav className="journal-day-shortcuts" aria-label="當日快速導覽">
+            <button type="button" onClick={() => jumpTo(timelineHeadingRef)}>
+              <ListOrdered aria-hidden="true" />
+              當日安排
               <JournalTurn aria-hidden="true" />
             </button>
-          )}
-        </nav>
+            {showMap && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMapStop(null);
+                  jumpTo(routeHeadingRef);
+                }}
+              >
+                <Navigation aria-hidden="true" />
+                當日路線
+                <JournalTurn aria-hidden="true" />
+              </button>
+            )}
+          </nav>
+        )}
         {day.intro && (
           <div className="journal-day-note">
             <JournalSticker kind="notebook" />
@@ -210,37 +318,39 @@ export default function DayItinerary({
         {day.timingNote && (
           <p className="journal-timing-note">{day.timingNote}</p>
         )}
-        <button
-          type="button"
-          className="travel-day-weather"
-          onClick={handleWeatherDetailOpen}
-          aria-label={`查看${locationName}詳細天氣資訊`}
-        >
-          <span className="travel-day-weather__icon" aria-hidden="true">
-            {displayWeather.icon}
-          </span>
-          <span>
-            <strong>
-              {showUpcomingForecastHint
-                ? "出發前 14 日起提供即時預報"
-                : `${displayWeather.temp} · ${displayWeather.desc}`}
-            </strong>
-            <small>
-              {showUpcomingForecastHint
-                ? tripConfig.artwork?.season === "winter"
-                  ? "冬季參考氣溫約 -6°C ～ 3°C，建議防風保暖與防水鞋靴"
-                  : "接近出發日時將自動更新當地預報"
-                : displayWeather.advice}
-            </small>
-            {dayWeather.hasForecast && (
-              <small className="journal-weather-outfit">
-                <Shirt aria-hidden="true" className="h-3.5 w-3.5 flex-none" />
-                <span>穿搭建議：{dayWeather.clothingAdvice}</span>
+        {viewMode !== "kids" && (
+          <button
+            type="button"
+            className="travel-day-weather"
+            onClick={handleWeatherDetailOpen}
+            aria-label={`查看${locationName}詳細天氣資訊`}
+          >
+            <span className="travel-day-weather__icon" aria-hidden="true">
+              {displayWeather.icon}
+            </span>
+            <span>
+              <strong>
+                {showUpcomingForecastHint
+                  ? "出發前 14 日起提供即時預報"
+                  : `${displayWeather.temp} · ${displayWeather.desc}`}
+              </strong>
+              <small>
+                {showUpcomingForecastHint
+                  ? tripConfig.artwork?.season === "winter"
+                    ? "冬季參考氣溫約 -6°C ～ 3°C，建議防風保暖與防水鞋靴"
+                    : "接近出發日時將自動更新當地預報"
+                  : displayWeather.advice}
               </small>
-            )}
-          </span>
-          <JournalTurn className="h-4 w-4 flex-none" />
-        </button>
+              {dayWeather.hasForecast && (
+                <small className="journal-weather-outfit">
+                  <Shirt aria-hidden="true" className="h-3.5 w-3.5 flex-none" />
+                  <span>穿搭建議：{dayWeather.clothingAdvice}</span>
+                </small>
+              )}
+            </span>
+            <JournalTurn className="h-4 w-4 flex-none" />
+          </button>
+        )}
         {multiDayForecasts.length > 1 && (
           <section
             className="journal-weather-strip"
@@ -326,6 +436,9 @@ export default function DayItinerary({
                 eventIndex={index}
                 isOpen={expandedItems[`${activeDay}-${index}`]}
                 toggleExpand={toggleExpand}
+                viewMode={viewMode}
+                isStamped={Boolean(kidsStamps[`${activeDay}-${index}`])}
+                onToggleStamp={toggleKidsStamp}
                 onPreviewMap={
                   showMap
                     ? () => {
@@ -338,7 +451,7 @@ export default function DayItinerary({
             ))}
           </ol>
         </section>
-        {hotelDetails && (
+        {hotelDetails && viewMode !== "kids" && (
           <section
             className="travel-panel journal-tonight-hotel"
             aria-labelledby="tonight-hotel-heading"
@@ -367,6 +480,16 @@ export default function DayItinerary({
                 <p className="travel-muted text-sm">{hotelDetails.address}</p>
               )}
               <div className="journal-tonight-hotel__actions">
+                {viewMode === "senior" && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDriverCardOpen(true)}
+                    className="senior-action-btn senior-action-btn--secondary w-full"
+                  >
+                    <Maximize2 aria-hidden="true" className="h-5 w-5" />
+                    <span>給司機看（放大飯店地址）</span>
+                  </button>
+                )}
                 {hotelDetails.telHref ? (
                   <a
                     className="journal-view-toggle"
@@ -431,6 +554,17 @@ export default function DayItinerary({
             <h2 id="day-route-heading" ref={routeHeadingRef} tabIndex={-1}>
               當日路線
             </h2>
+            {viewMode === "senior" && typeof onShareLocation === "function" && (
+              <button
+                type="button"
+                disabled={isSharing}
+                onClick={onShareLocation}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white"
+              >
+                <LocateFixed aria-hidden="true" className="h-4 w-4" />
+                <span>{isSharing ? "分享中…" : "分享我的位置"}</span>
+              </button>
+            )}
           </div>
           {day.routeInfo?.summary && (
             <p className="travel-muted">{day.routeInfo.summary}</p>
@@ -496,6 +630,18 @@ export default function DayItinerary({
           )}
         </aside>
       )}
+      <SeniorAddressCardModal
+        isOpen={isDriverCardOpen}
+        onClose={() => setIsDriverCardOpen(false)}
+        hotelDetails={hotelDetails}
+        tripConfig={tripConfig}
+      />
+      <KidsEmergencyCardModal
+        isOpen={isKidsEmergencyOpen}
+        onClose={() => setIsKidsEmergencyOpen(false)}
+        hotelDetails={hotelDetails}
+        tripConfig={tripConfig}
+      />
     </div>
   );
 }

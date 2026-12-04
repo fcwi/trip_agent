@@ -16,6 +16,7 @@ const ChatInput = ({
   isLoading,
   isDarkMode,
   tripConfig,
+  viewMode = "standard",
 }) => {
   const [showActions, setShowActions] = useState(false);
   const sendAttemptsRef = useRef(0);
@@ -122,6 +123,23 @@ const ChatInput = ({
           >
             <Camera className="w-5 h-5" />
           </button>
+
+          {viewMode === "senior" && (
+            <button
+              type="button"
+              onClick={() => toggleListening("zh-TW")}
+              aria-pressed={listeningLang === "zh-TW"}
+              aria-label="說話翻譯"
+              className={`inline-flex min-h-12 items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-sm font-black flex-shrink-0 transition-all active:scale-95 ${
+                listeningLang === "zh-TW"
+                  ? "border-rose-400 bg-rose-600 text-white"
+                  : "border-sky-500 bg-sky-600 text-white"
+              }`}
+            >
+              <Mic className="w-5 h-5" />
+              <span>{listeningLang === "zh-TW" ? "聆聽中" : "說話翻譯"}</span>
+            </button>
+          )}
 
           {/* 功能選單按鈕 */}
           <div className="relative">

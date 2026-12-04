@@ -1,0 +1,372 @@
+@font-face {
+  font-family: "Huninn";
+  src: url("../assets/fonts/Huninn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   首頁模式選擇列 (ViewModeBar)
+   ========================================================================== */
+.view-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(120, 113, 108, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+html.dark .view-mode-bar {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(24, 24, 27, 0.72);
+}
+
+.view-mode-bar__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 52px;
+  padding: 0.5rem 0.4rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid transparent;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #44403c;
+  background: transparent;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 120ms ease;
+}
+
+html.dark .view-mode-bar__btn {
+  color: #d6d3d1;
+}
+
+.view-mode-bar__btn:hover {
+  background: rgba(120, 113, 108, 0.1);
+}
+
+html.dark .view-mode-bar__btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.view-mode-bar__btn[aria-pressed="true"] {
+  background: #1f568d;
+  color: #ffffff;
+  border-color: #1f568d;
+}
+
+html.dark .view-mode-bar__btn[aria-pressed="true"] {
+  background: #38bdf8;
+  color: #082f49;
+  border-color: #38bdf8;
+}
+
+.view-mode-bar__sub {
+  font-size: 0.7rem;
+  font-weight: 500;
+  opacity: 0.85;
+  line-height: 1.2;
+}
+
+/* ==========================================================================
+   長輩模式 (Senior Mode) — 大字級、高對比、大觸控目標、移除冗餘裝飾
+   ========================================================================== */
+html[data-view-mode="senior"] {
+  font-size: 19px;
+}
+
+html[data-view-mode="senior"] body {
+  line-height: 1.7;
+}
+
+html[data-view-mode="senior"] .travel-header__currency,
+html[data-view-mode="senior"] .journal-header-kicker,
+html[data-view-mode="senior"] .journal-day-picture,
+html[data-view-mode="senior"] .journal-sticker,
+html[data-view-mode="senior"] .journal-event-art,
+html[data-view-mode="senior"] .journal-weather-strip,
+html[data-view-mode="senior"] .travel-cover__image,
+html[data-view-mode="senior"] .travel-cover__drawing,
+html[data-view-mode="senior"] .journal-timeline-legend {
+  display: none !important;
+}
+
+html[data-view-mode="senior"] .travel-header__title {
+  font-size: 1.35rem;
+}
+
+html[data-view-mode="senior"] .travel-header__dates {
+  font-size: 0.95rem;
+}
+
+html[data-view-mode="senior"] :is(button, a.travel-primary-button, a.journal-view-toggle, a.travel-text-button, .travel-nav__item, .travel-day-chip) {
+  min-height: 48px;
+}
+
+html[data-view-mode="senior"] .travel-nav {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+html[data-view-mode="senior"] .travel-nav__item {
+  font-size: 1rem;
+  font-weight: 700;
+  gap: 0.25rem;
+}
+
+html[data-view-mode="senior"] .travel-panel {
+  padding: 1.2rem;
+  border-width: 2px;
+}
+
+html[data-view-mode="senior"] .travel-section-heading h2 {
+  font-size: 1.35rem;
+}
+
+html[data-view-mode="senior"] .travel-timeline-event__time {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+html[data-view-mode="senior"] .travel-timeline-event__heading h3 button {
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+html[data-view-mode="senior"] .travel-timeline-event__description,
+html[data-view-mode="senior"] .travel-event-details,
+html[data-view-mode="senior"] .travel-muted {
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+html[data-view-mode="senior"] .travel-muted {
+  color: #3f3f46;
+}
+
+html.dark[data-view-mode="senior"] .travel-muted {
+  color: #e4e4e7;
+}
+
+.senior-action-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.senior-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 54px;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  border: 2px solid transparent;
+  transition: transform 120ms ease, background-color 150ms ease;
+}
+
+.senior-action-btn:active {
+  transform: scale(0.98);
+}
+
+.senior-action-btn--primary {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.senior-action-btn--secondary {
+  background: #fffbeb;
+  color: #78350f;
+  border-color: #f59e0b;
+}
+
+html.dark .senior-action-btn--secondary {
+  background: #27272a;
+  color: #fde68a;
+  border-color: #d97706;
+}
+
+.senior-quick-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid rgba(120, 113, 108, 0.2);
+  background: rgba(255, 251, 235, 0.85);
+}
+
+html.dark .senior-quick-phrases {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(39, 39, 42, 0.85);
+}
+
+.senior-quick-phrase-chip {
+  min-height: 48px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9999px;
+  border: 1.5px solid #0284c7;
+  background: #ffffff;
+  color: #0c4a6e;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+html.dark .senior-quick-phrase-chip {
+  background: #0f172a;
+  color: #bae6fd;
+  border-color: #38bdf8;
+}
+
+/* ==========================================================================
+   兒童模式 (Kids Mode) — 粉圓體、圓潤童趣卡片、集章與故事互動
+   ========================================================================== */
+html[data-view-mode="kids"] body {
+  font-family:
+    "Huninn",
+    system-ui,
+    -apple-system,
+    "PingFang TC",
+    "Microsoft JhengHei",
+    sans-serif;
+}
+
+html[data-view-mode="kids"] .travel-header__currency,
+html[data-view-mode="kids"] .journal-header-kicker,
+html[data-view-mode="kids"] .journal-stay-row,
+html[data-view-mode="kids"] .journal-copy-chip,
+html[data-view-mode="kids"] .journal-event-sources,
+html[data-view-mode="kids"] .journal-event-map-link,
+html[data-view-mode="kids"] .journal-day-shortcuts,
+html[data-view-mode="kids"] .journal-weather-strip {
+  display: none !important;
+}
+
+html[data-view-mode="kids"] .travel-panel,
+html[data-view-mode="kids"] .travel-cover {
+  border-radius: 1.5rem !important;
+  border-width: 2px !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+}
+
+html.dark[data-view-mode="kids"] .travel-panel,
+html.dark[data-view-mode="kids"] .travel-cover {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+html[data-view-mode="kids"] .travel-timeline-event__body {
+  border-radius: 1.35rem;
+}
+
+.kids-banner-card {
+  border-radius: 1.5rem;
+  border: 2px solid #fbbf24;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  padding: 1.1rem;
+  color: #451a03;
+}
+
+html.dark .kids-banner-card {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+}
+
+.kids-passport-card {
+  border-radius: 1.5rem;
+  border: 2px solid #34d399;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  padding: 1.1rem;
+  color: #064e3b;
+}
+
+html.dark .kids-passport-card {
+  border-color: #34d399;
+  background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+  color: #ecfdf5;
+}
+
+.kids-sos-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 54px;
+  padding: 0.85rem 1.2rem;
+  border-radius: 1.35rem;
+  border: 2px solid #f43f5e;
+  background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+  color: #881337;
+  font-size: 1.05rem;
+  font-weight: 800;
+  transition: transform 120ms ease;
+}
+
+.kids-sos-button:active {
+  transform: scale(0.98);
+}
+
+html.dark .kids-sos-button {
+  background: linear-gradient(135deg, #881337 0%, #9f1239 100%);
+  color: #ffe4e6;
+  border-color: #fb7185;
+}
+
+.kids-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.kids-stamp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 46px;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  transition: transform 120ms ease, background-color 150ms ease;
+}
+
+.kids-stamp-btn[aria-pressed="true"] {
+  background: #f59e0b;
+  color: #ffffff;
+  border-color: #d97706;
+}
+
+.kids-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 46px;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  border: 2px solid #38bdf8;
+  background: #f0f9ff;
+  color: #075985;
+}
+
+html.dark .kids-speak-btn {
+  background: #0c4a6e;
+  color: #e0f2fe;
+}

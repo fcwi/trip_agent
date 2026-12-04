@@ -10,6 +10,8 @@ export default function TripDayIndex({
   tripStatus,
   weatherForecast,
   getWeatherInfo,
+  viewMode = "standard",
+  kidsStampByDay = null,
 }) {
   const [showSummary, setShowSummary] = useTripViewToggle("day-summary-view");
 
@@ -122,6 +124,11 @@ export default function TripDayIndex({
                         currentTripDayIndex === index && (
                           <span className="travel-badge">今天</span>
                         )}
+                      {viewMode === "kids" && kidsStampByDay?.[index] && (
+                        <span className="travel-badge">
+                          ⭐ {kidsStampByDay[index].collected}/{kidsStampByDay[index].total}
+                        </span>
+                      )}
                     </span>
                   )}
                 </span>

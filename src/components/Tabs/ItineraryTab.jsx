@@ -7,6 +7,7 @@ import TripOverview from "../Itinerary/TripOverview.jsx";
 import DaySelector from "../Itinerary/DaySelector.jsx";
 import DayItinerary from "../Itinerary/DayItinerary.jsx";
 import { useTripChecklist } from "../../hooks/useTripChecklist.js";
+import { tripStorage } from "../../utils/tripStorage.js";
 
 const DayMap = lazy(() => import("../DayMap.jsx"));
 
@@ -107,6 +108,10 @@ const ItineraryTab = ({
   otherUsersLocations,
   currentUser,
   maptilerKey,
+  viewMode = "standard",
+  onRequestModeChange,
+  isSharing = false,
+  onShareLocation,
 }) => {
   const reduceMotion = useReducedMotion();
   const dayVariants = reduceMotion
@@ -118,6 +123,26 @@ const ItineraryTab = ({
     : slideVariants;
   const { checklist, setChecklist, resetChecklist } =
     useTripChecklist(checklistData);
+  const [kidsStamps, setKidsStamps] = useState(() => {
+    try {
+      const raw = tripStorage.getItem("kids-stamps");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const toggleKidsStamp = React.useCallback((dayIndex, eventIndex) => {
+    setKidsStamps((prev) => {
+      const key = `${dayIndex}-${eventIndex}`;
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        tripStorage.setItem("kids-stamps", JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // 滑動方向追蹤狀態
   const [swipeDirection, setSwipeDirection] = useState(null);
@@ -302,6 +327,11 @@ const ItineraryTab = ({
                   checklist,
                   setChecklist,
                   resetChecklist,
+                  viewMode,
+                  onRequestModeChange,
+                  isSharing,
+                  onShareLocation,
+                  kidsStamps,
                 }}
               />
             </motion.div>
@@ -332,6 +362,11 @@ const ItineraryTab = ({
                   expandedItems,
                   toggleExpand,
                   getMapLink,
+                  viewMode,
+                  isSharing,
+                  onShareLocation,
+                  kidsStamps,
+                  toggleKidsStamp,
                 }}
                 renderMap={(focusIndex) => (
                   <DeferredDayMap

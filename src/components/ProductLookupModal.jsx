@@ -5,6 +5,7 @@ import {
   BookmarkPlus,
   Camera,
   Check,
+  ImagePlus,
   Loader,
   Search,
   Share2,
@@ -42,6 +43,7 @@ export default function ProductLookupModal({
 }) {
   const dialogRef = useModalAccessibility(isOpen, onClose);
   const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   const priceInputRef = useRef(null);
   const abortRef = useRef(null);
 
@@ -283,23 +285,53 @@ export default function ProductLookupModal({
             onChange={handleFileChange}
             className="hidden"
           />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
           {images.length === 0 ? (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed py-10 transition-all active:scale-[0.99] ${
+            <div
+              className={`space-y-3 rounded-2xl border-2 border-dashed p-4 ${
                 isDarkMode
-                  ? "border-neutral-700 bg-neutral-800/40 text-neutral-300 hover:border-amber-500/60"
-                  : "border-stone-300 bg-stone-50 text-stone-600 hover:border-amber-500/60"
+                  ? "border-neutral-700 bg-neutral-800/40 text-neutral-300"
+                  : "border-stone-300 bg-stone-50 text-stone-600"
               }`}
             >
-              <Camera className="h-8 w-8 text-amber-500" aria-hidden="true" />
-              <span className="text-sm font-bold">拍照或選擇商品照片（最多 2 張）</span>
-              <span className="text-xs opacity-70">
-                可同時拍商品正面＋背面規格或現場價牌
-              </span>
-            </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-all active:scale-[0.98] ${
+                    isDarkMode
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
+                      : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                  }`}
+                >
+                  <Camera className="h-7 w-7 text-amber-500" aria-hidden="true" />
+                  <span className="text-sm font-bold">直接拍照</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-all active:scale-[0.98] ${
+                    isDarkMode
+                      ? "border-neutral-600 bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+                      : "border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+                  }`}
+                >
+                  <ImagePlus className="h-7 w-7 text-sky-500" aria-hidden="true" />
+                  <span className="text-sm font-bold">從相簿選擇</span>
+                </button>
+              </div>
+              <p className="text-center text-xs opacity-75">
+                最多 2 張，可拍商品正面＋背面規格或現場價牌
+              </p>
+            </div>
           ) : (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
@@ -326,18 +358,38 @@ export default function ProductLookupModal({
                   </div>
                 ))}
                 {images.length < 2 && !isAnalyzing && (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`flex h-36 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-xs font-bold transition-all active:scale-[0.99] ${
+                  <div
+                    className={`flex h-36 flex-col justify-center gap-2 rounded-xl border-2 border-dashed p-2 ${
                       isDarkMode
-                        ? "border-neutral-700 bg-neutral-800/30 text-neutral-300 hover:border-amber-500/60"
-                        : "border-stone-300 bg-stone-50 text-stone-600 hover:border-amber-500/60"
+                        ? "border-neutral-700 bg-neutral-800/30 text-neutral-300"
+                        : "border-stone-300 bg-stone-50 text-stone-600"
                     }`}
                   >
-                    <Camera className="h-5 w-5 text-amber-500" aria-hidden="true" />
-                    <span>加拍背面／價牌</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => cameraInputRef.current?.click()}
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-bold transition-all active:scale-[0.98] ${
+                        isDarkMode
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
+                          : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                      }`}
+                    >
+                      <Camera className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                      <span>直接拍照</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-bold transition-all active:scale-[0.98] ${
+                        isDarkMode
+                          ? "border-neutral-600 bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+                          : "border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+                      }`}
+                    >
+                      <ImagePlus className="h-4 w-4 text-sky-500" aria-hidden="true" />
+                      <span>選取照片</span>
+                    </button>
+                  </div>
                 )}
               </div>
 

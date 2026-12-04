@@ -13,36 +13,43 @@ const BottomNav = ({
   onTabChange,
   onTabPreload,
   handleInterruptClick,
-}) => (
-  <nav aria-label="主要功能" className="travel-nav">
-    {NAV_ITEMS.map(({ id, label, icon }) => {
-      const isActive = activeTab === id;
-      return (
-        <button
-          key={id}
-          id={`tab-${id}`}
-          type="button"
-          aria-current={isActive ? "page" : undefined}
-          aria-controls={isActive ? `panel-${id}` : undefined}
-          aria-label={`${label}${isActive ? "（目前分頁）" : ""}`}
-          onPointerEnter={() => onTabPreload?.(id)}
-          onPointerDown={() => onTabPreload?.(id)}
-          onFocus={() => onTabPreload?.(id)}
-          onClick={() => {
-            handleInterruptClick();
-            onTabChange(id);
-          }}
-          className="travel-nav__item"
-        >
-          {React.createElement(icon, {
-            "aria-hidden": true,
-            className: "h-5 w-5",
-            strokeWidth: 1.5,
-          })}
-          <span>{label}</span>
-        </button>
-      );
-    })}
-  </nav>
-);
+  allowedTabs,
+}) => {
+  const visibleItems = Array.isArray(allowedTabs)
+    ? NAV_ITEMS.filter(({ id }) => allowedTabs.includes(id))
+    : NAV_ITEMS;
+
+  return (
+    <nav aria-label="主要功能" className="travel-nav">
+      {visibleItems.map(({ id, label, icon }) => {
+        const isActive = activeTab === id;
+        return (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            aria-current={isActive ? "page" : undefined}
+            aria-controls={isActive ? `panel-${id}` : undefined}
+            aria-label={`${label}${isActive ? "（目前分頁）" : ""}`}
+            onPointerEnter={() => onTabPreload?.(id)}
+            onPointerDown={() => onTabPreload?.(id)}
+            onFocus={() => onTabPreload?.(id)}
+            onClick={() => {
+              handleInterruptClick();
+              onTabChange(id);
+            }}
+            className="travel-nav__item"
+          >
+            {React.createElement(icon, {
+              "aria-hidden": true,
+              className: "h-5 w-5",
+              strokeWidth: 1.5,
+            })}
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+};
 export default BottomNav;

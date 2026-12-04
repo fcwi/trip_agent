@@ -1,4 +1,4 @@
-import { Key, Lock, Moon, Sun } from "lucide-react";
+import { Key, Lock, Moon, RotateCcw, Sun } from "lucide-react";
 import CurrencyWidget from "./CurrencyWidget.jsx";
 import TripSwitcher from "./TripSwitcher.jsx";
 import { getTripPhase } from "../config/tripCatalog.js";
@@ -18,6 +18,8 @@ const TripHeader = ({
   onToggleTheme,
   rateData,
   isOnline,
+  viewMode = "standard",
+  onRequestModeChange,
 }) => {
   const lockLabel = testModeClickCount === 10 ? "進入測試模式" : "鎖定行程";
   const phase = getTripPhase(tripConfig);
@@ -45,19 +47,32 @@ const TripHeader = ({
         <p className="travel-header__dates">{tripConfig.subTitle}</p>
       </div>
       <div className="travel-header__actions">
-        <button
-          type="button"
-          onClick={onLock}
-          className="travel-icon-button"
-          title={lockLabel}
-          aria-label={lockLabel}
-        >
-          {testModeClickCount === 10 ? (
-            <Key aria-hidden="true" className="h-5 w-5" />
-          ) : (
-            <Lock aria-hidden="true" className="h-5 w-5" />
-          )}
-        </button>
+        {viewMode !== "standard" && typeof onRequestModeChange === "function" && (
+          <button
+            type="button"
+            onClick={() => onRequestModeChange("standard")}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-stone-300 bg-white/90 px-3 py-1.5 text-xs font-bold text-stone-800 shadow-sm dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
+            aria-label="切回標準模式"
+          >
+            <RotateCcw aria-hidden="true" className="h-4 w-4" />
+            <span>{viewMode === "kids" ? "小小旅人 · 切回" : "切回標準"}</span>
+          </button>
+        )}
+        {viewMode !== "kids" && (
+          <button
+            type="button"
+            onClick={onLock}
+            className="travel-icon-button"
+            title={lockLabel}
+            aria-label={lockLabel}
+          >
+            {testModeClickCount === 10 ? (
+              <Key aria-hidden="true" className="h-5 w-5" />
+            ) : (
+              <Lock aria-hidden="true" className="h-5 w-5" />
+            )}
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleTheme}

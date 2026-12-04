@@ -7,7 +7,9 @@ import {
   MapPin,
   Plane,
   Ship,
+  Star,
   Train,
+  Volume2,
 } from "lucide-react";
 import { SceneArtwork } from "./artwork/DailyArtwork.jsx";
 import JournalSticker from "./JournalSticker.jsx";
@@ -17,6 +19,7 @@ import {
   resolveEventCategory,
 } from "../../utils/itineraryHelpers.js";
 import { getEventAttentionBadge } from "../../utils/itineraryWeather.js";
+import { speakText } from "../../utils/speechHelpers.js";
 
 const TRANSPORT_ICON_MATCHERS = [
   [/飛機|航班|航空|機場/, Plane],
@@ -38,6 +41,9 @@ export default function TimelineEvent({
   isOpen,
   toggleExpand,
   onPreviewMap,
+  viewMode = "standard",
+  isStamped = false,
+  onToggleStamp,
 }) {
   const category = resolveEventCategory(event);
   const isTransport = category === "transport";
@@ -113,34 +119,35 @@ export default function TimelineEvent({
               {attentionBadge.label}
             </span>
           )}
-          {event.locationPending ? (
-            <span className="journal-event-pending">
-              <Clock3 aria-hidden="true" />
-              地點待出發通知
-            </span>
-          ) : onPreviewMap ? (
-            <button
-              type="button"
-              className="travel-icon-button journal-event-map-link"
-              onClick={onPreviewMap}
-              aria-label={`在地圖查看${event.title}`}
-              title="在地圖查看"
-            >
-              <MapPin aria-hidden="true" className="h-4 w-4" />
-            </button>
-          ) : (
-            <a
-              className="travel-icon-button journal-event-map-link"
-              href={eventMapUrl(event)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="在 Google Maps 查看"
-              aria-label={`在地圖查看${event.title}`}
-            >
-              <MapPin aria-hidden="true" className="h-4 w-4" />
-              <span aria-hidden="true">地圖</span>
-            </a>
-          )}
+          {viewMode !== "kids" &&
+            (event.locationPending ? (
+              <span className="journal-event-pending">
+                <Clock3 aria-hidden="true" />
+                地點待出發通知
+              </span>
+            ) : onPreviewMap ? (
+              <button
+                type="button"
+                className="travel-icon-button journal-event-map-link"
+                onClick={onPreviewMap}
+                aria-label={`在地圖查看${event.title}`}
+                title="在地圖查看"
+              >
+                <MapPin aria-hidden="true" className="h-4 w-4" />
+              </button>
+            ) : (
+              <a
+                className="travel-icon-button journal-event-map-link"
+                href={eventMapUrl(event)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="在 Google Maps 查看"
+                aria-label={`在地圖查看${event.title}`}
+              >
+                <MapPin aria-hidden="true" className="h-4 w-4" />
+                <span aria-hidden="true">地圖</span>
+              </a>
+            ))}
         </div>
         {event.locationProvisional && (
           <p className="travel-muted">暫定飯店，依出發通知調整</p>
@@ -206,6 +213,38 @@ export default function TimelineEvent({
             </section>
           )}
         </div>
+        {viewMode === "kids" && (
+          <div className="kids-event-actions">
+            {typeof onToggleStamp === "function" && (
+              <button
+                type="button"
+                className="kids-stamp-btn"
+                aria-pressed={Boolean(isStamped)}
+                onClick={() => onToggleStamp(dayIndex, eventIndex)}
+              >
+                <Star
+                  aria-hidden="true"
+                  className={`h-4 w-4 ${isStamped ? "fill-current" : ""}`}
+                />
+                <span>{isStamped ? "已蓋章打卡！" : "蓋章打卡"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="kids-speak-btn"
+              onClick={() =>
+                speakText(
+                  [event.time, event.title, event.desc]
+                    .filter(Boolean)
+                    .join("。"),
+                )
+              }
+            >
+              <Volume2 aria-hidden="true" className="h-4 w-4" />
+              <span>唸給我聽</span>
+            </button>
+          </div>
+        )}
       </article>
       {event.nextTransit && (
         <div className="journal-transit-connector" aria-label="前往下一站交通">

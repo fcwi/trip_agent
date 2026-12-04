@@ -101,6 +101,10 @@ export default function TripTabPanels({
   onSaveAiToNote,
   savedAiNoteIds,
   onOpenProductLookup,
+  viewMode = "standard",
+  onRequestModeChange,
+  isSharing,
+  onShareLocation,
 }) {
   return (
     <>
@@ -156,6 +160,10 @@ export default function TripTabPanels({
           otherUsersLocations={otherUsersLocations}
           currentUser={currentUser}
           maptilerKey={maptilerKey}
+          viewMode={viewMode}
+          onRequestModeChange={onRequestModeChange}
+          isSharing={isSharing}
+          onShareLocation={onShareLocation}
         />
       </Suspense>
     )}
@@ -235,6 +243,7 @@ export default function TripTabPanels({
           handleRetryMessage={handleRetryMessage}
           onSaveToNote={onSaveAiToNote}
           savedNoteIds={savedAiNoteIds}
+          viewMode={viewMode}
         />
       </Suspense>
     )}

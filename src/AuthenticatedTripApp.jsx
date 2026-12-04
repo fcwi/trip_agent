@@ -159,6 +159,9 @@ import { useTripNavigation } from "./hooks/useTripNavigation.js";
 import { useTabScrollRestoration } from "./hooks/useTabScrollRestoration.js";
 import { useGeoPlaces } from "./hooks/useGeoPlaces.js";
 import { useAiInvocation } from "./hooks/useAiInvocation.js";
+import { useViewMode } from "./hooks/useViewMode.js";
+import { getAllowedTabsForMode, isTabAllowedInMode } from "./utils/viewMode.js";
+import ParentGateModal from "./components/ParentGateModal.jsx";
 import { tripStorage } from "./utils/tripStorage.js";
 import { logger } from "./utils/logger.js";
 
@@ -275,6 +278,22 @@ const ItineraryApp = ({ authentication }) => {
     if (isVerified) setIsAppReady(true);
   }, [isVerified]);
 
+  const { viewMode, setViewMode } = useViewMode();
+  const [pendingModeSwitch, setPendingModeSwitch] = useState(null);
+  const allowedTabs = getAllowedTabsForMode(viewMode);
+
+  const handleRequestModeChange = React.useCallback(
+    (nextMode) => {
+      if (nextMode === viewMode) return;
+      if (viewMode === "kids" && nextMode !== "kids") {
+        setPendingModeSwitch(nextMode);
+        return;
+      }
+      setViewMode(nextMode);
+    },
+    [setViewMode, viewMode],
+  );
+
   const {
     activeTab,
     visitedTabs,
@@ -283,6 +302,12 @@ const ItineraryApp = ({ authentication }) => {
     openModal,
     closeModal,
   } = useTripNavigation();
+
+  useEffect(() => {
+    if (!isTabAllowedInMode(activeTab, viewMode)) {
+      navigateToTab("itinerary");
+    }
+  }, [activeTab, navigateToTab, viewMode]);
   const isCalculatorOpen = activeModal === "calculator";
   const isProductLookupOpen = activeModal === "productLookup";
   const isMapModalOpen = activeModal === "map";
@@ -2366,23 +2391,27 @@ const ItineraryApp = ({ authentication }) => {
     }
   };
 
-  const handleSendMessage = () => {
+  const handleSendMessage = (overrideText) => {
+    const textToSend =
+      typeof overrideText === "string" ? overrideText : inputMessage;
     if (
       pendingAiRequestRef.current === aiRequestIdRef.current ||
       !isAiChatLoadedRef.current ||
-      (!inputMessage.trim() && !selectedImage)
+      (!textToSend.trim() && !selectedImage)
     ) return;
 
     const userMsg = {
       id: `user_${crypto.randomUUID()}`,
       role: "user",
-      text: inputMessage,
+      text: textToSend,
       image: selectedImage
         ? { data: selectedImage, filename: `image_${Date.now()}.jpg` }
         : null,
     };
-    setInputMessage("");
-    setSelectedImage(null);
+    if (typeof overrideText !== "string") {
+      setInputMessage("");
+      setSelectedImage(null);
+    }
     setMessages((previous) => [...previous, userMsg]);
     return sendAiRequest({ history: messages, userMsg });
   };
@@ -2763,6 +2792,8 @@ const ItineraryApp = ({ authentication }) => {
             }}
             rateData={rateData}
             isOnline={isOnline}
+            viewMode={viewMode}
+            onRequestModeChange={handleRequestModeChange}
           />
 
           {/* --- 分頁內容 --- */}
@@ -2856,29 +2887,52 @@ const ItineraryApp = ({ authentication }) => {
             onSaveAiToNote={handleSaveAiToNote}
             savedAiNoteIds={savedAiNoteIds}
             onOpenProductLookup={handleProductLookupOpen}
+            viewMode={viewMode}
+            onRequestModeChange={handleRequestModeChange}
+            isSharing={isSharing}
+            onShareLocation={handleShareLocation}
           />
 
-          <div className="travel-dock">
-            <div className="travel-dock__items">
-              <BottomNav
-                activeTab={activeTab}
-                onTabChange={handleTabChange}
-                onTabPreload={preloadTab}
-                handleInterruptClick={() => {}}
-                isDarkMode={isDarkMode}
-                theme={currentTheme}
-              />
-              <TripToolsMenu
-                isDarkMode={isDarkMode}
-                isSharing={isSharing}
-                locationSource={locationSource}
-                hasLocationPermission={hasLocationPermission}
-                onShareLocation={handleShareLocation}
-                onOpenCalculator={handleCalculatorOpen}
-                onOpenProductLookup={handleProductLookupOpen}
-              />
+          {viewMode !== "kids" && (
+            <div className="travel-dock">
+              <div className="travel-dock__items">
+                <BottomNav
+                  activeTab={activeTab}
+                  onTabChange={handleTabChange}
+                  onTabPreload={preloadTab}
+                  handleInterruptClick={() => {}}
+                  isDarkMode={isDarkMode}
+                  theme={currentTheme}
+                  allowedTabs={allowedTabs}
+                />
+                {viewMode === "standard" && (
+                  <TripToolsMenu
+                    isDarkMode={isDarkMode}
+                    isSharing={isSharing}
+                    locationSource={locationSource}
+                    hasLocationPermission={hasLocationPermission}
+                    onShareLocation={handleShareLocation}
+                    onOpenCalculator={handleCalculatorOpen}
+                    onOpenProductLookup={handleProductLookupOpen}
+                  />
+                )}
+              </div>
             </div>
-          </div>
+          )}
+
+          <ParentGateModal
+            isOpen={Boolean(pendingModeSwitch)}
+            onClose={() => setPendingModeSwitch(null)}
+            isDarkMode={isDarkMode}
+            title="切回大人模式"
+            description="為了避免小朋友誤觸離開兒童模式，請先回答算術題："
+            onSuccess={() => {
+              if (pendingModeSwitch) {
+                setViewMode(pendingModeSwitch);
+                setPendingModeSwitch(null);
+              }
+            }}
+          />
 
           {/* 匯率計算機彈窗 */}
           {isCalculatorOpen && (
