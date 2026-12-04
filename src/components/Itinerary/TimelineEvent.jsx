@@ -65,7 +65,12 @@ export default function TimelineEvent({
       return;
     }
     setSpeechHint("");
-    const text = [event.time, event.title, event.desc].filter(Boolean).join("。");
+    const highlightText = Array.isArray(event.highlights) && event.highlights.length > 0
+      ? `必玩必吃：${event.highlights.join("、")}`
+      : "";
+    const text = [event.time, event.title, event.desc, highlightText]
+      .filter(Boolean)
+      .join("。");
     const started = speakText(text, {
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
@@ -180,7 +185,11 @@ export default function TimelineEvent({
         )}
         {!isTransport && event.desc && (
           <p
-            className={`travel-timeline-event__description ${isOpen ? "" : "travel-timeline-event__description--collapsed"}`}
+            className={`travel-timeline-event__description ${
+              isOpen || viewMode === "kids"
+                ? ""
+                : "travel-timeline-event__description--collapsed"
+            }`}
           >
             {event.desc}
           </p>

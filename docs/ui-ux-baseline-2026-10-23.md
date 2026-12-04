@@ -72,3 +72,10 @@ Top three problems (most visible first), each with the screenshot it shows in an
 - 日夜模式實際截圖與金額／說明欄位 Tab 切換檢查通過；未操作真實雲端紀錄。
 - 使用者要求部署後，來源秘密掃描、正式建置及輸出驗證通過，發布版本 `bf28d6e41090cb94f5bc6e9feeb4754a6a222e69`。
 - 公開入口 `/trip_agent/assets/index-DfFtoiYE.js`、manifest、service worker 均為 HTTP 200，入口及 service worker 與本機新版一致。
+
+## 標準／長輩／兒童模式檢視與矮螢幕記帳修正 — 2026-12-04
+
+- **標準模式矮螢幕修正**：先前提交 `50bff6c` 新增記帳日期／分帳歸屬列後，`320×568` 記帳紀錄捲動區降至 `153px`（低於 `release-baseline.spec.js` `> 35%` 門檻）。於 `notebook.css` 新增 `@media (max-height: 640px)` 緊湊規則，將 `320×568` 紀錄捲動區恢復至 `201px`；`390×844` 以上尺寸完全不變。
+- **長輩模式改善**：提高 `modes.css` 選擇器權重使標題、日期、行程、清單、指南與 AI 對話實際套用大字級，放寬桌面左側導覽欄與日期條字級；首頁新增「給司機看今晚飯店」按鈕與語音朗讀失敗提示；`FlightInfoCard` 常駐大字緊急聯絡區；AI 導遊隱藏無法檢視的「存入記事」、提供「我說中文／對方說當地語言」雙向語音按鈕並縮小常用句佔高。
+- **兒童模式改善**：修復單日頁「走散急救卡」深色模式遺漏 `isDarkMode` 與無天氣預報時隱藏集章進度徽章的問題；升級家長算術門檻為乘法並以堆疊隔離巢狀彈窗 `Escape` 鍵；新增家長驗證「重設集章」與急救卡「唸出當地求助語」；跨模式切換整合至頁首精簡選單。
+- **驗證結果**：`npm run check`（ESLint、來源秘密掃描、136 個單元測試）、Playwright `release-baseline.spec.js`、`ui-polish.spec.js`、`view-modes.spec.js` 與 `npm run build` / `npm run build:verify` 皆通過；未部署。

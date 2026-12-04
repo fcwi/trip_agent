@@ -4,6 +4,8 @@ import {
   Award,
   ChevronRight,
   LocateFixed,
+  Maximize2,
+  RotateCcw,
   StopCircle,
   Volume2,
 } from "lucide-react";
@@ -16,8 +18,11 @@ import ChecklistCard from "../ChecklistCard.jsx";
 import ViewModeBar from "../ViewModeBar.jsx";
 import KidsBackpackCard from "../KidsBackpackCard.jsx";
 import KidsEmergencyCardModal from "../KidsEmergencyCardModal.jsx";
+import ParentGateModal from "../ParentGateModal.jsx";
+import SeniorAddressCardModal from "../SeniorAddressCardModal.jsx";
 import { getOverviewSectionOrder } from "../../utils/overviewLayout.js";
 import { getLandingOverview } from "../../utils/landingOverview.js";
+import { findDayHotelDetails } from "../../utils/itineraryWeather.js";
 import {
   computeKidsStampProgress,
   getKidsWeatherOutfitTip,
@@ -66,9 +71,13 @@ export default function TripOverview(props) {
     isSharing = false,
     onShareLocation,
     kidsStamps = {},
+    onResetKidsStamps,
   } = props;
   const [isSpeakingOverview, setIsSpeakingOverview] = useState(false);
+  const [speechHint, setSpeechHint] = useState("");
+  const [isDriverCardOpen, setIsDriverCardOpen] = useState(false);
   const [isKidsEmergencyOpen, setIsKidsEmergencyOpen] = useState(false);
+  const [isResetStampsGateOpen, setIsResetStampsGateOpen] = useState(false);
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -88,23 +97,50 @@ export default function TripOverview(props) {
     [itineraryData, kidsStamps],
   );
 
+  const overviewHotelDetails = useMemo(() => {
+    const dayHotel = findDayHotelDetails(
+      landingOverview.day || itineraryData?.[0],
+      tripConfig,
+    );
+    if (dayHotel) return dayHotel;
+    const firstHotel = Array.isArray(tripConfig?.hotels)
+      ? tripConfig.hotels[0]
+      : null;
+    if (!firstHotel) return null;
+    const phone = firstHotel.phone || "";
+    const validPhone = /^[+\d][\d\s()-]+$/.test(phone);
+    return {
+      name: firstHotel.name,
+      address: firstHotel.address || "",
+      phone,
+      telHref: validPhone ? `tel:${phone.replace(/[\s()-]/g, "")}` : null,
+    };
+  }, [itineraryData, landingOverview.day, tripConfig]);
+
   const handleToggleSeniorSpeech = () => {
     if (isSpeakingOverview) {
       stopSpeaking();
       setIsSpeakingOverview(false);
       return;
     }
+    setSpeechHint("");
     const targetDay = landingOverview.day || itineraryData?.[0];
     const speech = buildSeniorDaySpeechText({
       day: targetDay,
       locationName: landingOverview.locationName,
       displayWeather: userWeather,
     });
-    speakText(speech, {
+    const started = speakText(speech, {
       onStart: () => setIsSpeakingOverview(true),
       onEnd: () => setIsSpeakingOverview(false),
-      onError: () => setIsSpeakingOverview(false),
+      onError: () => {
+        setIsSpeakingOverview(false);
+        setSpeechHint("此裝置目前無法播放語音");
+      },
     });
+    if (!started) {
+      setSpeechHint("此裝置目前不支援語音朗讀");
+    }
   };
 
   if (viewMode === "kids") {
@@ -192,16 +228,37 @@ export default function TripOverview(props) {
               {stampProgress.badge.emoji} {stampProgress.badge.title}
             </span>
           </div>
-          <p className="text-sm font-bold">
-            已收集 {stampProgress.collectedStops} / {stampProgress.totalStops}{" "}
-            顆探險星星（{stampProgress.percent}%）
-          </p>
-          <progress
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-bold">
+              已收集 {stampProgress.collectedStops} / {stampProgress.totalStops}{" "}
+              顆探險星星（{stampProgress.percent}%）
+            </p>
+            {stampProgress.collectedStops > 0 &&
+              typeof onResetKidsStamps === "function" && (
+                <button
+                  type="button"
+                  onClick={() => setIsResetStampsGateOpen(true)}
+                  aria-label="重設集章進度"
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-full border border-emerald-600/40 bg-white/80 px-3 text-xs font-bold text-emerald-900 hover:bg-white dark:border-emerald-400/40 dark:bg-emerald-950/70 dark:text-emerald-100"
+                >
+                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                  重設集章
+                </button>
+              )}
+          </div>
+          <div
+            role="progressbar"
             aria-label="探險集章進度"
-            value={stampProgress.collectedStops}
-            max={Math.max(1, stampProgress.totalStops)}
-            className="h-3 w-full overflow-hidden rounded-full"
-          />
+            aria-valuenow={stampProgress.collectedStops}
+            aria-valuemin={0}
+            aria-valuemax={Math.max(1, stampProgress.totalStops)}
+            className="kids-progress-track"
+          >
+            <div
+              className="kids-progress-fill"
+              style={{ width: `${stampProgress.percent}%` }}
+            />
+          </div>
         </section>
 
         <TripCover {...props} />
@@ -219,6 +276,15 @@ export default function TripOverview(props) {
           onClose={() => setIsKidsEmergencyOpen(false)}
           tripConfig={tripConfig}
           isDarkMode={isDarkMode}
+        />
+
+        <ParentGateModal
+          isOpen={isResetStampsGateOpen}
+          onClose={() => setIsResetStampsGateOpen(false)}
+          isDarkMode={isDarkMode}
+          title="重設探險集章"
+          description="重設後所有已收集的星星都會歸零，請先回答算術題確認："
+          onSuccess={() => onResetKidsStamps?.()}
         />
       </div>
     );
@@ -326,8 +392,33 @@ export default function TripOverview(props) {
               </>
             )}
           </button>
+          {overviewHotelDetails && (
+            <button
+              type="button"
+              onClick={() => setIsDriverCardOpen(true)}
+              className="senior-action-btn senior-action-btn--secondary"
+            >
+              <Maximize2 aria-hidden="true" className="h-5 w-5" />
+              <span>給司機看今晚飯店</span>
+            </button>
+          )}
+          {speechHint && (
+            <p
+              role="status"
+              className="col-span-full text-sm font-bold text-sky-700 dark:text-sky-300"
+            >
+              {speechHint}
+            </p>
+          )}
         </div>
       )}
+
+      <SeniorAddressCardModal
+        isOpen={isDriverCardOpen}
+        onClose={() => setIsDriverCardOpen(false)}
+        hotelDetails={overviewHotelDetails}
+        tripConfig={tripConfig}
+      />
 
       {getOverviewSectionOrder(tripStatus)
         .flatMap((key) => (key === "today" ? [key, "cover"] : [key]))

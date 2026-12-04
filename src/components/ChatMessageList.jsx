@@ -1,6 +1,7 @@
 import GroundingSources from "./AI/GroundingSources.jsx";
 import JournalSticker from "./Itinerary/JournalSticker.jsx";
 import React, { useState } from "react";
+import { useModalAccessibility } from "../hooks/useModalAccessibility.js";
 import {
   User,
   Loader,
@@ -31,8 +32,13 @@ const ChatMessageList = ({
   messageRefs = { current: [] },
   onSaveToNote,
   savedNoteIds = {},
+  viewMode = "standard",
 }) => {
   const [bigDisplayText, setBigDisplayText] = useState("");
+  const bigDisplayRef = useModalAccessibility(Boolean(bigDisplayText), () =>
+    setBigDisplayText(""),
+  );
+  const isSenior = viewMode === "senior";
   // 根據主題配置定義聊天氣泡顏色
   const chatColors = currentTheme?.chatColors || {
     userBubble: {
@@ -89,7 +95,9 @@ const ChatMessageList = ({
                 <button
                   type="button"
                   onClick={() => handleSpeak(msg.text)}
-                  className={`p-1 rounded-full transition-all ${
+                  className={`flex items-center justify-center rounded-full transition-all ${
+                    isSenior ? "min-h-11 min-w-11 p-2" : "p-1"
+                  } ${
                     isDarkMode
                       ? "text-sky-300 hover:bg-neutral-700"
                       : "text-[#5D737E] hover:bg-stone-200"
@@ -97,13 +105,15 @@ const ChatMessageList = ({
                   title="朗讀訊息"
                   aria-label="朗讀訊息"
                 >
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <Volume2 className={isSenior ? "h-5 w-5" : "h-3.5 w-3.5"} />
                 </button>
                 {msg.text && (
                   <button
                     type="button"
                     onClick={() => setBigDisplayText(msg.text)}
-                    className={`p-1 rounded-full transition-all ${
+                    className={`flex items-center justify-center rounded-full transition-all ${
+                      isSenior ? "min-h-11 min-w-11 p-2" : "p-1"
+                    } ${
                       isDarkMode
                         ? "text-sky-300 hover:bg-neutral-700"
                         : "text-[#5D737E] hover:bg-stone-200"
@@ -111,7 +121,7 @@ const ChatMessageList = ({
                     title="放大給對方看"
                     aria-label="放大給對方看"
                   >
-                    <Maximize2 className="w-3.5 h-3.5" />
+                    <Maximize2 className={isSenior ? "h-5 w-5" : "h-3.5 w-3.5"} />
                   </button>
                 )}
               </>
@@ -125,7 +135,9 @@ const ChatMessageList = ({
           >
             <div
               data-message-role={msg.role}
-              className={`journal-chat-bubble p-3.5 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words shadow-md border transition-all duration-300
+              className={`journal-chat-bubble p-3.5 rounded-2xl ${
+                isSenior ? "text-base" : "text-sm"
+              } leading-relaxed whitespace-pre-wrap break-words shadow-md border transition-all duration-300
                 ${
                   msg.role === "user"
                     ? isDarkMode
@@ -326,7 +338,9 @@ const ChatMessageList = ({
           onClick={() => setBigDisplayText("")}
         >
           <div
-            className={`relative max-h-[80vh] w-full max-w-lg overflow-y-auto border p-6 shadow-2xl ${
+            ref={bigDisplayRef}
+            tabIndex={-1}
+            className={`relative max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
               isDarkMode
                 ? "border-neutral-700 bg-[#202228] text-[#f0ede6]"
                 : "border-[#dad6cc] bg-[#fdfcf9] text-[#1f1d1b]"
@@ -337,14 +351,18 @@ const ChatMessageList = ({
               type="button"
               onClick={() => setBigDisplayText("")}
               aria-label="關閉放大顯示"
-              className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center border border-current/20"
+              className={`absolute right-3 top-3 flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 transition-colors ${
+                isDarkMode
+                  ? "border-neutral-500 bg-neutral-800 text-neutral-100 hover:bg-neutral-700"
+                  : "border-stone-400 bg-stone-100 text-stone-900 hover:bg-stone-200"
+              }`}
             >
               <X className="h-5 w-5" />
             </button>
-            <p className="mb-3 text-xs tracking-widest opacity-60">
+            <p className="mb-3 text-xs tracking-widest opacity-70">
               SHOW TO STAFF / DRIVER
             </p>
-            <div className="pr-8 text-2xl font-medium leading-relaxed whitespace-pre-wrap break-words">
+            <div className="pr-10 text-2xl font-medium leading-relaxed whitespace-pre-wrap break-words">
               {bigDisplayText}
             </div>
           </div>

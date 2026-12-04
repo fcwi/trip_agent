@@ -143,6 +143,14 @@ const ItineraryTab = ({
       return next;
     });
   }, []);
+  const resetKidsStamps = React.useCallback(() => {
+    setKidsStamps({});
+    try {
+      tripStorage.setItem("kids-stamps", "{}");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   // 滑動方向追蹤狀態
   const [swipeDirection, setSwipeDirection] = useState(null);
@@ -197,7 +205,9 @@ const ItineraryTab = ({
 
   return (
     <div
-      className="flex-1 space-y-5 px-4 pb-24 overflow-x-hidden relative"
+      className={`flex-1 space-y-5 px-4 ${
+        viewMode === "kids" ? "pb-8" : "pb-24"
+      } overflow-x-hidden relative`}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -332,6 +342,7 @@ const ItineraryTab = ({
                   isSharing,
                   onShareLocation,
                   kidsStamps,
+                  onResetKidsStamps: resetKidsStamps,
                 }}
               />
             </motion.div>
@@ -362,6 +373,7 @@ const ItineraryTab = ({
                   expandedItems,
                   toggleExpand,
                   getMapLink,
+                  isDarkMode,
                   viewMode,
                   isSharing,
                   onShareLocation,

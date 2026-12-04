@@ -389,8 +389,13 @@ const AIPanel = ({
             expandedMessages={expandedMessages}
             toggleMessageExpand={toggleMessageExpand}
             messageRefs={messageRefs}
-            onSaveToNote={aiMode === "guide" ? onSaveToNote : undefined}
+            onSaveToNote={
+              viewMode !== "senior" && aiMode === "guide"
+                ? onSaveToNote
+                : undefined
+            }
             savedNoteIds={savedNoteIds}
+            viewMode={viewMode}
           />
         </Suspense>
 

@@ -20,7 +20,39 @@ const FlightInfoCard = memo(
     setIsFlightInfoExpanded,
     handleCopy,
     editorial = false,
+    viewMode = "standard",
   }) => {
+    const isSenior = viewMode === "senior";
+    const emergencyBlock = (
+      <div
+        className={`rounded-xl p-3 border flex items-start gap-2.5 ${
+          isSenior
+            ? isDarkMode
+              ? "mt-3 border-2 border-red-700/60 bg-red-950/35"
+              : "mt-3 border-2 border-red-300 bg-red-50/75"
+            : isDarkMode
+              ? "bg-red-900/10 border-red-900/20"
+              : "bg-red-50/40 border-red-100"
+        }`}
+      >
+        <AlertCircle
+          className={`flex-shrink-0 mt-0.5 ${isSenior ? "w-5 h-5" : "w-4 h-4"} ${colors.red}`}
+        />
+        <div
+          className={`leading-relaxed ${
+            isSenior
+              ? `text-base ${isDarkMode ? "text-red-100" : "text-red-900"}`
+              : `text-xs ${isDarkMode ? "text-red-200/80" : "text-red-800/80"}`
+          }`}
+        >
+          <span className="font-bold block mb-0.5">緊急聯絡：</span>
+          報警 {tripConfig.emergency.police} | 救護車{" "}
+          {tripConfig.emergency.ambulance} <br />
+          {tripConfig.emergency.contact}
+        </div>
+      </div>
+    );
+
     return (
       <div
         className={
@@ -103,11 +135,11 @@ const FlightInfoCard = memo(
                 {tripConfig.hotels.map((hotel, index) => (
                   <React.Fragment key={index}>
                     <div className="flex flex-col gap-1">
-                      <div className={`text-xs font-bold ${theme.textSec}`}>
+                      <div className={`${isSenior ? "text-base" : "text-xs"} font-bold ${theme.textSec}`}>
                         {hotel.name}
                       </div>
-                      <div className="text-xs font-bold flex items-center gap-1.5">
-                        <Phone className="w-3 h-3" />
+                      <div className={`${isSenior ? "text-base" : "text-xs"} font-bold flex items-center gap-1.5`}>
+                        <Phone className={isSenior ? "w-4 h-4" : "w-3 h-3"} />
                         {/^[+\d][\d\s()-]+$/.test(hotel.phone || "") ? (
                           <a
                             href={`tel:${hotel.phone.replace(/[\s()-]/g, "")}`}
@@ -122,9 +154,9 @@ const FlightInfoCard = memo(
                         type="button"
                         aria-label={`複製${hotel.name}地址`}
                         onClick={() => handleCopy(hotel.address)}
-                        className="travel-flight-info__address text-xs flex items-start gap-1.5"
+                        className={`travel-flight-info__address ${isSenior ? "text-base" : "text-xs"} flex items-start gap-1.5`}
                       >
-                        <MapPin className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                        <MapPin className={`${isSenior ? "w-4 h-4 mt-1" : "w-3 h-3 mt-0.5"} flex-shrink-0`} />
                         <span className="underline decoration-dotted">
                           {hotel.address}
                         </span>
@@ -157,23 +189,10 @@ const FlightInfoCard = memo(
             </div>
 
             {/* 緊急聯絡 */}
-            <div
-              className={`rounded-xl p-3 border flex items-start gap-2.5 ${isDarkMode ? "bg-red-900/10 border-red-900/20" : "bg-red-50/40 border-red-100"}`}
-            >
-              <AlertCircle
-                className={`w-4 h-4 flex-shrink-0 mt-0.5 ${colors.red}`}
-              />
-              <div
-                className={`text-xs leading-relaxed ${isDarkMode ? "text-red-200/80" : "text-red-800/80"}`}
-              >
-                <span className="font-bold block mb-0.5">緊急聯絡：</span>
-                報警 {tripConfig.emergency.police} | 救護車{" "}
-                {tripConfig.emergency.ambulance} <br />
-                {tripConfig.emergency.contact}
-              </div>
-            </div>
+            {!isSenior && emergencyBlock}
           </div>
         )}
+        {isSenior && emergencyBlock}
       </div>
     );
   },

@@ -27,13 +27,13 @@ export function isTabAllowedInMode(tab, mode) {
 }
 
 export function generateParentMathChallenge(rng = Math.random) {
-  const a = Math.floor(rng() * 6) + 4; // 4..9
+  const a = Math.floor(rng() * 4) + 6; // 6..9
   const b = Math.floor(rng() * 6) + 4; // 4..9
   return {
     a,
     b,
-    answer: a + b,
-    prompt: `${a} + ${b} = ?`,
+    answer: a * b,
+    prompt: `${a} × ${b} = ?`,
   };
 }
 

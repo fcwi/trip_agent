@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Backpack, Check, RotateCcw, Sparkles } from "lucide-react";
+import { Backpack, Check, RotateCcw, Sparkles, Star } from "lucide-react";
 import { getDefaultKidsBackpackItems } from "../utils/kidsModeHelpers.js";
 import { tripStorage } from "../utils/tripStorage.js";
 
@@ -63,8 +63,9 @@ export default function KidsBackpackCard({ season = "spring" }) {
         </button>
       </div>
 
-      <p className="text-sm font-bold opacity-85">
-        完成進度：{completedCount} / {items.length} ⭐
+      <p className="flex items-center gap-1.5 text-sm font-bold opacity-85">
+        <span>完成進度：{completedCount} / {items.length}</span>
+        <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
       </p>
 
       {allDone && (

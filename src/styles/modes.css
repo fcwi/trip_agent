@@ -33,11 +33,23 @@
   color: #292524;
   font-size: 0.825rem;
   font-weight: 700;
+  cursor: pointer;
   backdrop-filter: blur(8px);
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
     transform 120ms ease;
+}
+
+.view-mode-trigger--compact {
+  min-height: 44px;
+  padding: 0.4rem 0.85rem;
+}
+
+.view-mode-trigger:focus-visible,
+.view-mode-menu__item:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 2px;
 }
 
 .view-mode-trigger:hover {
@@ -90,6 +102,7 @@ html.dark .view-mode-menu {
   border-radius: 0.75rem;
   text-align: left;
   color: #292524;
+  cursor: pointer;
   transition: background-color 120ms ease;
 }
 
@@ -164,15 +177,31 @@ html[data-view-mode="senior"] .journal-timeline-legend {
   display: none !important;
 }
 
-html[data-view-mode="senior"] .travel-header__title {
-  font-size: 1.35rem;
+html[data-view-mode="senior"] .travel-header__title,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-header__title {
+  font-size: 1.25rem;
+  line-height: 1.4;
 }
 
-html[data-view-mode="senior"] .travel-header__dates {
-  font-size: 0.95rem;
+html[data-view-mode="senior"] .travel-header__dates,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-header__dates {
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
-html[data-view-mode="senior"] :is(button, a.travel-primary-button, a.journal-view-toggle, a.travel-text-button, .travel-nav__item, .travel-day-chip) {
+html[data-view-mode="senior"]
+  :is(
+    button:not(.journal-ai-modes button),
+    a.travel-primary-button,
+    a.journal-view-toggle,
+    a.travel-text-button,
+    .travel-nav__item,
+    .travel-day-chip
+  ) {
   min-height: 48px;
 }
 
@@ -181,10 +210,33 @@ html[data-view-mode="senior"] .travel-nav {
   padding-bottom: 0.45rem;
 }
 
-html[data-view-mode="senior"] .travel-nav__item {
+html[data-view-mode="senior"] .travel-nav__item,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-nav__item {
   font-size: 1rem;
   font-weight: 700;
   gap: 0.25rem;
+}
+
+html[data-view-mode="senior"] .journal-route-day small,
+html[data-view-mode="senior"]
+  .travel-shell[data-aesthetic="editorial"]
+  .journal-route-day
+  small {
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+@media (min-width: 1280px) {
+  html[data-view-mode="senior"] .travel-dock {
+    width: 96px;
+  }
+
+  html[data-view-mode="senior"] .travel-dock .travel-nav__item {
+    width: 76px;
+    min-height: 64px;
+  }
 }
 
 html[data-view-mode="senior"] .travel-panel {
@@ -192,25 +244,66 @@ html[data-view-mode="senior"] .travel-panel {
   border-width: 2px;
 }
 
-html[data-view-mode="senior"] .travel-section-heading h2 {
+html[data-view-mode="senior"] .travel-section-heading h2,
+html[data-view-mode="senior"] .travel-day-heading h2,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-section-heading
+  h2,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-day-heading
+  h2 {
   font-size: 1.35rem;
+  line-height: 1.4;
 }
 
-html[data-view-mode="senior"] .travel-timeline-event__time {
+html[data-view-mode="senior"] .travel-timeline-event__time,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-timeline-event__time {
   font-size: 1rem;
   font-weight: 800;
 }
 
-html[data-view-mode="senior"] .travel-timeline-event__heading h3 button {
+html[data-view-mode="senior"] .travel-timeline-event__heading h3 button,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  .travel-timeline-event__heading
+  h3
+  button {
   font-size: 1.15rem;
   line-height: 1.5;
 }
 
 html[data-view-mode="senior"] .travel-timeline-event__description,
 html[data-view-mode="senior"] .travel-event-details,
-html[data-view-mode="senior"] .travel-muted {
+html[data-view-mode="senior"] .travel-muted,
+html[data-view-mode="senior"] .travel-checklist__text,
+html[data-view-mode="senior"] .journal-guide-title,
+html[data-view-mode="senior"] .journal-guide-summary,
+html[data-view-mode="senior"] .journal-guide-content,
+html[data-view-mode="senior"] .journal-chat-bubble,
+html[data-view-mode="senior"]
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+  :is(
+    .travel-timeline-event__description,
+    .travel-event-details,
+    .travel-muted,
+    .travel-checklist__text,
+    .journal-guide-title,
+    .journal-guide-summary,
+    .journal-guide-content,
+    .journal-chat-bubble
+  ) {
   font-size: 1rem;
   line-height: 1.75;
+}
+
+html[data-view-mode="senior"] .journal-guide-search label,
+html[data-view-mode="senior"] .journal-guide-search > p {
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
 html[data-view-mode="senior"] .travel-muted {
@@ -249,7 +342,17 @@ html[data-view-mode="senior"] .journal-tonight-hotel__actions > :is(a, button) {
   font-size: 1.05rem;
   font-weight: 800;
   border: 2px solid transparent;
-  transition: transform 120ms ease, background-color 150ms ease;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.senior-action-btn:focus-visible,
+.senior-quick-phrase-chip:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 2px;
 }
 
 .senior-action-btn:active {
@@ -261,10 +364,18 @@ html[data-view-mode="senior"] .journal-tonight-hotel__actions > :is(a, button) {
   color: #ffffff;
 }
 
+.senior-action-btn--primary:hover {
+  background: #1e40af;
+}
+
 .senior-action-btn--secondary {
   background: #fffbeb;
   color: #78350f;
   border-color: #f59e0b;
+}
+
+.senior-action-btn--secondary:hover {
+  background: #fef3c7;
 }
 
 html.dark .senior-action-btn--secondary {
@@ -273,11 +384,18 @@ html.dark .senior-action-btn--secondary {
   border-color: #d97706;
 }
 
+html.dark .senior-action-btn--secondary:hover {
+  background: #3f3f46;
+}
+
 .senior-quick-phrases {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   gap: 0.5rem;
-  padding: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-top: 1px solid rgba(120, 113, 108, 0.2);
   border-bottom: 1px solid rgba(120, 113, 108, 0.2);
   background: rgba(255, 251, 235, 0.85);
 }
@@ -288,6 +406,8 @@ html.dark .senior-quick-phrases {
 }
 
 .senior-quick-phrase-chip {
+  flex: none;
+  white-space: nowrap;
   min-height: 48px;
   padding: 0.5rem 0.9rem;
   border-radius: 9999px;
@@ -296,12 +416,22 @@ html.dark .senior-quick-phrases {
   color: #0c4a6e;
   font-size: 0.95rem;
   font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.senior-quick-phrase-chip:hover {
+  background: #f0f9ff;
 }
 
 html.dark .senior-quick-phrase-chip {
   background: #0f172a;
   color: #bae6fd;
   border-color: #38bdf8;
+}
+
+html.dark .senior-quick-phrase-chip:hover {
+  background: #1e293b;
 }
 
 /* ==========================================================================
@@ -326,6 +456,13 @@ html[data-view-mode="kids"] body {
     "PingFang TC",
     "Microsoft JhengHei",
     sans-serif;
+}
+
+/* Huninn only ships 400 weight; soften faux-bold to avoid blurry strokes. */
+html[data-view-mode="kids"] .font-black,
+html[data-view-mode="kids"] .font-extrabold {
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 html[data-view-mode="kids"] .travel-header__currency,
@@ -383,6 +520,27 @@ html.dark .kids-passport-card {
   color: #ecfdf5;
 }
 
+.kids-progress-track {
+  height: 0.875rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1.5px solid rgba(16, 185, 129, 0.45);
+}
+
+html.dark .kids-progress-track {
+  background: rgba(6, 78, 59, 0.65);
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.kids-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #10b981 0%, #f59e0b 100%);
+  transition: width 300ms ease;
+}
+
 .kids-sos-button {
   display: flex;
   width: 100%;
@@ -397,11 +555,25 @@ html.dark .kids-passport-card {
   color: #881337;
   font-size: 1.05rem;
   font-weight: 800;
-  transition: transform 120ms ease;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    filter 150ms ease;
+}
+
+.kids-sos-button:hover {
+  filter: brightness(0.97);
 }
 
 .kids-sos-button:active {
   transform: scale(0.98);
+}
+
+.kids-sos-button:focus-visible,
+.kids-stamp-btn:focus-visible,
+.kids-speak-btn:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 2px;
 }
 
 html.dark .kids-sos-button {
@@ -428,16 +600,39 @@ html.dark .kids-sos-button {
   font-size: 0.92rem;
   font-weight: 800;
   white-space: nowrap;
+  cursor: pointer;
   border: 2px solid #f59e0b;
   background: #fffbeb;
   color: #92400e;
-  transition: transform 120ms ease, background-color 150ms ease;
+  transition:
+    transform 120ms ease,
+    background-color 150ms ease;
+}
+
+.kids-stamp-btn:hover {
+  background: #fef3c7;
 }
 
 .kids-stamp-btn[aria-pressed="true"] {
   background: #f59e0b;
   color: #ffffff;
   border-color: #d97706;
+}
+
+html.dark .kids-stamp-btn {
+  background: #451a03;
+  color: #fef3c7;
+  border-color: #f59e0b;
+}
+
+html.dark .kids-stamp-btn:hover {
+  background: #78350f;
+}
+
+html.dark .kids-stamp-btn[aria-pressed="true"] {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #fbbf24;
 }
 
 .kids-speak-btn {
@@ -451,12 +646,24 @@ html.dark .kids-sos-button {
   font-size: 0.92rem;
   font-weight: 800;
   white-space: nowrap;
+  cursor: pointer;
   border: 2px solid #38bdf8;
   background: #f0f9ff;
   color: #075985;
+  transition:
+    transform 120ms ease,
+    background-color 150ms ease;
+}
+
+.kids-speak-btn:hover {
+  background: #e0f2fe;
 }
 
 html.dark .kids-speak-btn {
   background: #0c4a6e;
   color: #e0f2fe;
+}
+
+html.dark .kids-speak-btn:hover {
+  background: #075985;
 }

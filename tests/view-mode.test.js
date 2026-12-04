@@ -47,15 +47,15 @@ test("getAllowedTabsForMode & isTabAllowedInMode enforce mode tab visibility", (
 
 test("Parent math gate generates bounded challenge and verifies integer input", () => {
   const challenge = generateParentMathChallenge(() => 0.5);
-  assert.equal(challenge.a, 7);
+  assert.equal(challenge.a, 8);
   assert.equal(challenge.b, 7);
-  assert.equal(challenge.answer, 14);
-  assert.equal(challenge.prompt, "7 + 7 = ?");
+  assert.equal(challenge.answer, 56);
+  assert.equal(challenge.prompt, "8 × 7 = ?");
 
-  assert.equal(verifyParentMathAnswer(challenge, "14"), true);
-  assert.equal(verifyParentMathAnswer(challenge, " 14 "), true);
-  assert.equal(verifyParentMathAnswer(challenge, "15"), false);
-  assert.equal(verifyParentMathAnswer(challenge, "14abc"), false);
+  assert.equal(verifyParentMathAnswer(challenge, "56"), true);
+  assert.equal(verifyParentMathAnswer(challenge, " 56 "), true);
+  assert.equal(verifyParentMathAnswer(challenge, "57"), false);
+  assert.equal(verifyParentMathAnswer(challenge, "56abc"), false);
   assert.equal(verifyParentMathAnswer(challenge, ""), false);
 });
 

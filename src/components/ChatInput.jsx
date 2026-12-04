@@ -106,22 +106,56 @@ const ChatInput = ({
           className="hidden"
         />
 
-        {/* 長輩模式：獨立一整排大顆「說話翻譯」按鈕，避免擠壓文字輸入框 */}
+        {/* 長輩模式：語音輸入大按鈕（翻譯模式提供雙向語言切換） */}
         {viewMode === "senior" && (
-          <button
-            type="button"
-            onClick={() => toggleListening("zh-TW")}
-            aria-pressed={listeningLang === "zh-TW"}
-            aria-label="說話翻譯"
-            className={`mb-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-base font-black transition-all active:scale-[0.99] ${
-              listeningLang === "zh-TW"
-                ? "border-rose-400 bg-rose-600 text-white"
-                : "border-sky-500 bg-sky-600 text-white"
+          <div
+            className={`mb-2 grid gap-2 ${
+              tripConfig?.language?.code ? "grid-cols-2" : "grid-cols-1"
             }`}
           >
-            <Mic className="h-5 w-5" />
-            <span>{listeningLang === "zh-TW" ? "聆聽中…點擊停止" : "按這裡說話翻譯"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => toggleListening("zh-TW")}
+              aria-pressed={listeningLang === "zh-TW"}
+              aria-label={
+                tripConfig?.language?.code ? "我說中文" : "按這裡語音發問"
+              }
+              className={`flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-base font-black transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                listeningLang === "zh-TW"
+                  ? "border-rose-400 bg-rose-600 text-white"
+                  : "border-sky-500 bg-sky-600 text-white hover:bg-sky-700"
+              }`}
+            >
+              <Mic className="h-5 w-5 flex-none" />
+              <span>
+                {listeningLang === "zh-TW"
+                  ? "聆聽中…點擊停止"
+                  : tripConfig?.language?.code
+                    ? "我說中文"
+                    : "按這裡語音發問"}
+              </span>
+            </button>
+            {tripConfig?.language?.code && (
+              <button
+                type="button"
+                onClick={() => toggleListening(tripConfig.language.code)}
+                aria-pressed={listeningLang === tripConfig.language.code}
+                aria-label={`對方說${tripConfig.language.name || tripConfig.language.label}`}
+                className={`flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-base font-black transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
+                  listeningLang === tripConfig.language.code
+                    ? "border-rose-400 bg-rose-600 text-white"
+                    : "border-amber-500 bg-amber-600 text-white hover:bg-amber-700"
+                }`}
+              >
+                <Mic className="h-5 w-5 flex-none" />
+                <span>
+                  {listeningLang === tripConfig.language.code
+                    ? "聆聽中…點擊停止"
+                    : `對方說${tripConfig.language.name || tripConfig.language.label}`}
+                </span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* 輸入控制區域：精確對標記帳頁面 gap-1.5 */}
@@ -258,7 +292,7 @@ const ChatInput = ({
               placeholder={listeningLang ? "正在聽取聲音…" : "輸入問題…"}
               aria-label="詢問 AI 導遊"
               autoComplete="off"
-              style={{ fontSize: "16px" }}
+              style={{ fontSize: viewMode === "senior" ? "19px" : "16px" }}
               className={`w-full bg-transparent px-3 py-2.5 focus:outline-none transition-all placeholder:text-opacity-50 resize-none max-h-[80px] leading-snug
                 ${
                   isDarkMode

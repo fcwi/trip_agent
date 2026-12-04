@@ -1,3 +1,4 @@
+import { Star } from "lucide-react";
 import { useTripViewToggle } from "../../hooks/useTripViewToggle.js";
 import { JournalTurn } from "./JournalMarks.jsx";
 import { getDayForecastSummary } from "../../utils/itineraryWeather.js";
@@ -110,7 +111,8 @@ export default function TripDayIndex({
                   )}
                   {(dayWeather.hasForecast ||
                     (tripStatus === "during" &&
-                      currentTripDayIndex === index)) && (
+                      currentTripDayIndex === index) ||
+                    (viewMode === "kids" && Boolean(kidsStampByDay?.[index]))) && (
                     <span className="journal-day-index-badges">
                       {dayWeather.hasForecast && (
                         <span
@@ -128,8 +130,12 @@ export default function TripDayIndex({
                           <span className="travel-badge">今天</span>
                         )}
                       {viewMode === "kids" && kidsStampByDay?.[index] && (
-                        <span className="travel-badge">
-                          ⭐ {kidsStampByDay[index].collected}/{kidsStampByDay[index].total}
+                        <span className="travel-badge inline-flex items-center gap-1">
+                          <Star
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 fill-amber-400 text-amber-500"
+                          />
+                          {kidsStampByDay[index].collected}/{kidsStampByDay[index].total}
                         </span>
                       )}
                     </span>

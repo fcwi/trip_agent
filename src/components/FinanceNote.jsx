@@ -2640,7 +2640,7 @@ const FinanceScreen = ({
         <div
           className={`journal-chat-input shrink-0 border-t backdrop-blur-2xl transition-all duration-300 ${isDarkMode ? "bg-neutral-900/80 border-white/10" : "bg-white/70 border-stone-200/50"}`}
         >
-          <div className="px-3 py-2.5 space-y-2">
+          <div className="journal-record-input-stack px-3 py-2.5 space-y-2">
             {/* 圖片預覽區 */}
             {noteImages.length > 0 && (
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -2683,7 +2683,7 @@ const FinanceScreen = ({
             />
 
             {/* 補記日期與記事快捷列 */}
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="journal-record-meta-row flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-1.5">
                 <Calendar
                   className={`w-3.5 h-3.5 ${

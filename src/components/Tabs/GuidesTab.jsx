@@ -31,7 +31,9 @@ const GuidesTab = ({
   theme,
   currentTheme,
   componentStyles,
+  viewMode = "standard",
 }) => {
+  const isSenior = viewMode === "senior";
   const [expandedGuides, setExpandedGuides] = useState({});
   const [query, setQuery] = useState("");
   const searchRef = useRef(null);
@@ -159,13 +161,17 @@ const GuidesTab = ({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`journal-guide-title block break-words text-sm font-bold ${theme.text}`}
+                        className={`journal-guide-title block break-words font-bold ${
+                          isSenior ? "text-base" : "text-sm"
+                        } ${theme.text}`}
                       >
                         {guide.title}
                       </span>
                       {!isOpen && (
                         <span
-                          className={`journal-guide-summary mt-0.5 block text-xs ${theme.textSec}`}
+                          className={`journal-guide-summary mt-0.5 block ${
+                            isSenior ? "text-base" : "text-xs"
+                          } ${theme.textSec}`}
                         >
                           {guide.summary}
                         </span>
@@ -190,7 +196,9 @@ const GuidesTab = ({
                       className="journal-guide-content animate-fadeIn px-5 pb-5"
                     >
                       <p
-                        className={`mb-4 text-sm leading-relaxed ${theme.textSec}`}
+                        className={`mb-4 leading-relaxed ${
+                          isSenior ? "text-base" : "text-sm"
+                        } ${theme.textSec}`}
                       >
                         {guide.summary}
                       </p>
@@ -202,7 +210,9 @@ const GuidesTab = ({
                         }`}
                       >
                         <h3
-                          className={`mb-2.5 flex items-center gap-1.5 text-xs font-bold ${theme.textSec}`}
+                          className={`mb-2.5 flex items-center gap-1.5 font-bold ${
+                            isSenior ? "text-sm" : "text-xs"
+                          } ${theme.textSec}`}
                         >
                           <FileText
                             aria-hidden="true"
@@ -211,7 +221,9 @@ const GuidesTab = ({
                           操作重點
                         </h3>
                         <ol
-                          className={`list-inside list-decimal space-y-2 pl-1 text-sm marker:font-bold ${theme.textSec} ${
+                          className={`list-inside list-decimal space-y-2 pl-1 marker:font-bold ${
+                            isSenior ? "text-base" : "text-sm"
+                          } ${theme.textSec} ${
                             isDarkMode
                               ? "marker:text-sky-300"
                               : "marker:text-sky-600"
@@ -250,10 +262,12 @@ const GuidesTab = ({
                             className={`border-t pt-3 ${isDarkMode ? "border-neutral-700" : "border-stone-200"}`}
                           >
                             <h3
-                              className={`mb-2 text-[11px] font-bold uppercase tracking-wide ${
+                              className={`mb-2 font-bold uppercase tracking-wide ${
+                                isSenior ? "text-xs" : "text-[11px]"
+                              } ${
                                 isDarkMode
-                                  ? "text-neutral-500"
-                                  : "text-stone-400"
+                                  ? "text-neutral-300"
+                                  : "text-stone-600"
                               }`}
                             >
                               相關圖文教學
@@ -265,10 +279,12 @@ const GuidesTab = ({
                                   href={blog.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className={`flex min-h-11 items-center gap-2 rounded-xl p-1.5 text-xs ${
+                                  className={`flex min-h-11 items-center gap-2 rounded-xl p-1.5 ${
+                                    isSenior ? "text-sm" : "text-xs"
+                                  } ${
                                     isDarkMode
-                                      ? "text-neutral-400 hover:bg-neutral-700/60 hover:text-sky-300"
-                                      : "text-stone-500 hover:bg-stone-100/80 hover:text-[#3B5998]"
+                                      ? "text-neutral-300 hover:bg-neutral-700/60 hover:text-sky-300"
+                                      : "text-stone-600 hover:bg-stone-100/80 hover:text-[#3B5998]"
                                   }`}
                                 >
                                   <span
@@ -355,7 +371,9 @@ const GuidesTab = ({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span
-                          className={`flex items-center gap-1.5 text-sm font-bold ${theme.text}`}
+                          className={`flex items-center gap-1.5 font-bold ${
+                            isSenior ? "text-base" : "text-sm"
+                          } ${theme.text}`}
                         >
                           {item.title}
                           <ExternalLink
@@ -364,7 +382,9 @@ const GuidesTab = ({
                           />
                         </span>
                         <span
-                          className={`mt-0.5 block text-xs ${theme.textSec}`}
+                          className={`mt-0.5 block ${
+                            isSenior ? "text-sm" : "text-xs"
+                          } ${theme.textSec}`}
                         >
                           {item.desc}
                         </span>

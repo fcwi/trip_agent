@@ -956,6 +956,40 @@ html:has(.travel-shell) {
   .journal-finance {
   padding-bottom: max(6px, env(safe-area-inset-bottom));
 }
+/* Short phones (e.g. iPhone SE with Display Zoom, in-app browsers): keep the record log readable. */
+@media (max-height: 640px) {
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+    .journal-finance-card
+    > .journal-record-toolbar {
+    padding-block: 3px;
+  }
+  .travel-shell[data-aesthetic="editorial"]
+    .journal-finance
+    .journal-chat-input
+    > .journal-record-input-stack {
+    padding: 4px 8px;
+  }
+  .travel-shell[data-aesthetic="editorial"]
+    .journal-finance
+    .journal-record-input-stack
+    > * + * {
+    margin-top: 4px;
+  }
+  .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
+    .journal-finance
+    .journal-record-meta-row
+    :is(button, input) {
+    min-height: 24px;
+    padding-block: 1px;
+  }
+  .travel-shell[data-aesthetic="editorial"]
+    .journal-finance
+    .journal-field-label {
+    padding-top: 0;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+}
 @media (min-width: 1280px) {
   .travel-shell[data-editorial="true"][data-aesthetic="editorial"]
     .travel-header__title {

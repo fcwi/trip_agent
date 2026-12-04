@@ -1,11 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Edit3, Hotel, Phone, ShieldCheck, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Edit3,
+  Hotel,
+  Phone,
+  ShieldCheck,
+  StopCircle,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useModalAccessibility } from "../hooks/useModalAccessibility.js";
 import {
   getKidsEmergencyPhrases,
   KIDS_EMERGENCY_STORAGE_KEY,
 } from "../utils/kidsModeHelpers.js";
+import { speakText, stopSpeaking } from "../utils/speechHelpers.js";
 import ParentGateModal from "./ParentGateModal.jsx";
 
 function loadEmergencyContact() {
@@ -34,8 +44,15 @@ export default function KidsEmergencyCardModal({
   const [isGateOpen, setIsGateOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftPhone, setDraftPhone] = useState("");
+  const [isSpeakingHelp, setIsSpeakingHelp] = useState(false);
+  const [speechHint, setSpeechHint] = useState("");
+
+  useEffect(() => () => stopSpeaking(), []);
 
   const handleClose = () => {
+    stopSpeaking();
+    setIsSpeakingHelp(false);
+    setSpeechHint("");
     setIsEditing(false);
     onClose?.();
   };
@@ -113,6 +130,48 @@ export default function KidsEmergencyCardModal({
                 {phrases.englishHelpText}
               </p>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                if (isSpeakingHelp) {
+                  stopSpeaking();
+                  setIsSpeakingHelp(false);
+                  return;
+                }
+                setSpeechHint("");
+                const started = speakText(phrases.localHelpText, {
+                  lang: tripConfig?.language?.code || "en-US",
+                  onStart: () => setIsSpeakingHelp(true),
+                  onEnd: () => setIsSpeakingHelp(false),
+                  onError: () => {
+                    setIsSpeakingHelp(false);
+                    setSpeechHint("此裝置目前無法播放語音");
+                  },
+                });
+                if (!started) {
+                  setSpeechHint("此裝置目前不支援語音朗讀");
+                }
+              }}
+              aria-pressed={isSpeakingHelp}
+              className="mt-3 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2 text-sm font-bold text-white transition-colors hover:bg-amber-600"
+            >
+              {isSpeakingHelp ? (
+                <>
+                  <StopCircle aria-hidden="true" className="h-4 w-4" />
+                  <span>停止唸出求助語</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 aria-hidden="true" className="h-4 w-4" />
+                  <span>唸出當地求助語</span>
+                </>
+              )}
+            </button>
+            {speechHint && (
+              <p role="status" className="mt-1.5 text-xs font-bold text-amber-800 dark:text-amber-200">
+                {speechHint}
+              </p>
+            )}
           </div>
 
           <div className="rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-stone-900 dark:border-sky-600/50 dark:bg-sky-950/40 dark:text-sky-50">
@@ -167,28 +226,46 @@ export default function KidsEmergencyCardModal({
               <ShieldCheck aria-hidden="true" className="h-4 w-4" />
               編輯家長聯絡資料
             </p>
-            <input
-              type="text"
-              value={draftName}
-              onChange={(event) => setDraftName(event.target.value)}
-              placeholder="家長稱呼（例如：爸爸 / 媽媽）"
-              className={`w-full rounded-xl border px-3 py-2.5 text-sm font-bold ${
-                isDarkMode
-                  ? "border-neutral-700 bg-neutral-800 text-white"
-                  : "border-stone-300 bg-white text-stone-900"
-              }`}
-            />
-            <input
-              type="tel"
-              value={draftPhone}
-              onChange={(event) => setDraftPhone(event.target.value)}
-              placeholder="聯絡電話（含國碼，例如 +886...）"
-              className={`w-full rounded-xl border px-3 py-2.5 text-sm font-bold ${
-                isDarkMode
-                  ? "border-neutral-700 bg-neutral-800 text-white"
-                  : "border-stone-300 bg-white text-stone-900"
-              }`}
-            />
+            <div>
+              <label
+                htmlFor="kids-parent-name"
+                className="mb-1 block text-xs font-bold opacity-85"
+              >
+                家長稱呼
+              </label>
+              <input
+                id="kids-parent-name"
+                type="text"
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                placeholder="例如：爸爸 / 媽媽"
+                className={`w-full rounded-xl border px-3 py-2.5 text-sm font-bold ${
+                  isDarkMode
+                    ? "border-neutral-700 bg-neutral-800 text-white"
+                    : "border-stone-300 bg-white text-stone-900"
+                }`}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="kids-parent-phone"
+                className="mb-1 block text-xs font-bold opacity-85"
+              >
+                聯絡電話（含國碼）
+              </label>
+              <input
+                id="kids-parent-phone"
+                type="tel"
+                value={draftPhone}
+                onChange={(event) => setDraftPhone(event.target.value)}
+                placeholder="例如 +886..."
+                className={`w-full rounded-xl border px-3 py-2.5 text-sm font-bold ${
+                  isDarkMode
+                    ? "border-neutral-700 bg-neutral-800 text-white"
+                    : "border-stone-300 bg-white text-stone-900"
+                }`}
+              />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"

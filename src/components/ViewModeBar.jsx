@@ -22,12 +22,25 @@ const MODE_OPTIONS = [
   },
 ];
 
-export default function ViewModeBar({ viewMode = "standard", onRequestModeChange }) {
+export default function ViewModeBar({
+  viewMode = "standard",
+  onRequestModeChange,
+  compact = false,
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const itemRefs = useRef([]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    const focusFrame = requestAnimationFrame(() => {
+      const activeIndex = MODE_OPTIONS.findIndex((o) => o.id === viewMode);
+      const target =
+        itemRefs.current[activeIndex >= 0 ? activeIndex : 0] ||
+        itemRefs.current[0];
+      target?.focus();
+    });
     const handlePointerDown = (event) => {
       if (!containerRef.current?.contains(event.target)) {
         setIsOpen(false);
@@ -35,30 +48,56 @@ export default function ViewModeBar({ viewMode = "standard", onRequestModeChange
     };
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setIsOpen(false);
+        triggerRef.current?.focus();
+        return;
       }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const items = itemRefs.current.filter(Boolean);
+      if (items.length === 0) return;
+      event.preventDefault();
+      const currentIdx = items.indexOf(document.activeElement);
+      let nextIdx = 0;
+      if (event.key === "ArrowDown") {
+        nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % items.length;
+      } else if (event.key === "ArrowUp") {
+        nextIdx =
+          currentIdx < 0 ? items.length - 1 : (currentIdx - 1 + items.length) % items.length;
+      } else if (event.key === "End") {
+        nextIdx = items.length - 1;
+      }
+      items[nextIdx]?.focus();
     };
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      cancelAnimationFrame(focusFrame);
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, viewMode]);
 
   if (typeof onRequestModeChange !== "function") return null;
+
+  const activeOption =
+    MODE_OPTIONS.find((option) => option.id === viewMode) || MODE_OPTIONS[0];
+  const triggerLabel = compact ? activeOption.label : "長輩／兒童模式";
+  const TriggerIcon = compact ? activeOption.icon : Eye;
 
   return (
     <div ref={containerRef} className="view-mode-bar-wrap">
       <button
+        ref={triggerRef}
         type="button"
-        className="view-mode-trigger"
+        className={`view-mode-trigger ${compact ? "view-mode-trigger--compact" : ""}`}
         aria-expanded={isOpen}
         aria-haspopup="menu"
+        aria-label={compact ? `目前為${activeOption.label}，點擊切換閱讀模式` : undefined}
         onClick={() => setIsOpen((prev) => !prev)}
       >
-        <Eye aria-hidden="true" className="h-4 w-4 opacity-80" />
-        <span>長輩／兒童模式</span>
+        <TriggerIcon aria-hidden="true" className="h-4 w-4 opacity-80" />
+        <span>{triggerLabel}</span>
         <ChevronDown
           aria-hidden="true"
           className={`h-4 w-4 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
@@ -71,11 +110,14 @@ export default function ViewModeBar({ viewMode = "standard", onRequestModeChange
           aria-label="選擇閱讀模式"
           className="view-mode-menu"
         >
-          {MODE_OPTIONS.map(({ id, label, sub, icon }) => {
+          {MODE_OPTIONS.map(({ id, label, sub, icon }, index) => {
             const isActive = viewMode === id;
             return (
               <button
                 key={id}
+                ref={(el) => {
+                  itemRefs.current[index] = el;
+                }}
                 type="button"
                 role="menuitemradio"
                 aria-checked={isActive}

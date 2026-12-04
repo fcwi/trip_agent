@@ -1,6 +1,7 @@
-import { Key, Lock, Moon, RotateCcw, Sun } from "lucide-react";
+import { Key, Lock, Moon, Sun } from "lucide-react";
 import CurrencyWidget from "./CurrencyWidget.jsx";
 import TripSwitcher from "./TripSwitcher.jsx";
+import ViewModeBar from "./ViewModeBar.jsx";
 import { getTripPhase } from "../config/tripCatalog.js";
 
 const phaseLabels = {
@@ -48,15 +49,11 @@ const TripHeader = ({
       </div>
       <div className="travel-header__actions">
         {viewMode !== "standard" && typeof onRequestModeChange === "function" && (
-          <button
-            type="button"
-            onClick={() => onRequestModeChange("standard")}
-            className="inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-stone-300 bg-white/90 px-3 py-1.5 text-xs font-bold text-stone-800 shadow-sm dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
-            aria-label="切回標準模式"
-          >
-            <RotateCcw aria-hidden="true" className="h-4 w-4" />
-            <span>回標準</span>
-          </button>
+          <ViewModeBar
+            viewMode={viewMode}
+            onRequestModeChange={onRequestModeChange}
+            compact
+          />
         )}
         {viewMode === "standard" && (
           <button

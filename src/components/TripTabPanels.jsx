@@ -180,6 +180,7 @@ export default function TripTabPanels({
           theme={theme}
           currentTheme={currentTheme}
           componentStyles={componentStyles}
+          viewMode={viewMode}
         />
       </Suspense>
     )}

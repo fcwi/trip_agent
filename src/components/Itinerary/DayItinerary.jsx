@@ -54,6 +54,7 @@ export default function DayItinerary({
   toggleExpand,
   getMapLink,
   renderMap,
+  isDarkMode = false,
   viewMode = "standard",
   isSharing = false,
   onShareLocation,
@@ -65,6 +66,7 @@ export default function DayItinerary({
   const [mapStop, setMapStop] = useState(null);
   const [copiedStay, setCopiedStay] = useState(false);
   const [isSpeakingDay, setIsSpeakingDay] = useState(false);
+  const [speechHint, setSpeechHint] = useState("");
   const [isDriverCardOpen, setIsDriverCardOpen] = useState(false);
   const [isKidsEmergencyOpen, setIsKidsEmergencyOpen] = useState(false);
 
@@ -106,16 +108,23 @@ export default function DayItinerary({
       setIsSpeakingDay(false);
       return;
     }
+    setSpeechHint("");
     const speech = buildSeniorDaySpeechText({
       day,
       locationName,
       displayWeather,
     });
-    speakText(speech, {
+    const started = speakText(speech, {
       onStart: () => setIsSpeakingDay(true),
       onEnd: () => setIsSpeakingDay(false),
-      onError: () => setIsSpeakingDay(false),
+      onError: () => {
+        setIsSpeakingDay(false);
+        setSpeechHint("此裝置目前無法播放語音");
+      },
     });
+    if (!started) {
+      setSpeechHint("此裝置目前不支援語音朗讀");
+    }
   };
   const legendCategories = Object.keys(EVENT_CATEGORY_LABELS).filter((cat) =>
     day.events.some((event) => resolveEventCategory(event) === cat),
@@ -255,6 +264,14 @@ export default function DayItinerary({
                 <LocateFixed aria-hidden="true" className="h-5 w-5" />
                 <span>{isSharing ? "正在定位分享…" : "分享我的目前位置"}</span>
               </button>
+            )}
+            {speechHint && (
+              <p
+                role="status"
+                className="col-span-full text-sm font-bold text-sky-700 dark:text-sky-300"
+              >
+                {speechHint}
+              </p>
             )}
           </div>
         )}
@@ -413,10 +430,25 @@ export default function DayItinerary({
               ref={timelineHeadingRef}
               tabIndex={-1}
             >
-              當日安排
+              {viewMode === "kids" ? "今日探險關卡" : "當日安排"}
             </h2>
-            <span>{day.events.length} 個行程節點</span>
+            <span>
+              {viewMode === "kids"
+                ? `${day.events.length} 站`
+                : `${day.events.length} 個行程節點`}
+            </span>
           </div>
+          {viewMode === "kids" &&
+            day.events.length > 0 &&
+            dayCollectedStamps === day.events.length && (
+              <div
+                role="status"
+                className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-emerald-400 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100"
+              >
+                <Star aria-hidden="true" className="h-5 w-5 fill-amber-400 text-amber-500" />
+                <span>太厲害了！今天的探險關卡全部集章完成！</span>
+              </div>
+            )}
           {legendCategories.length > 0 && (
             <ul className="journal-timeline-legend" aria-hidden="true">
               {legendCategories.map((cat) => (
@@ -630,6 +662,7 @@ export default function DayItinerary({
         onClose={() => setIsKidsEmergencyOpen(false)}
         hotelDetails={hotelDetails}
         tripConfig={tripConfig}
+        isDarkMode={isDarkMode}
       />
     </div>
   );
