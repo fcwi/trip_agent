@@ -5,6 +5,7 @@ import {
   BookmarkPlus,
   Camera,
   Check,
+  Copy,
   ImagePlus,
   Loader,
   Search,
@@ -21,6 +22,7 @@ import {
   analyzeProductWithGemini,
   extractProductTitle,
   formatProductNoteContent,
+  formatProductShareText,
   shareProductLookup,
 } from "../utils/productLookupHelper.js";
 import {
@@ -211,20 +213,34 @@ export default function ProductLookupModal({
     }
   };
 
+  const productShareDetails = {
+    text: result?.text,
+    localPrice,
+    currencySource: sourceCurrency,
+    convertedPriceText:
+      convertedPrice === null
+        ? ""
+        : `≈ ${formatCurrency(convertedPrice, targetCurrency)}`,
+    grounding: result?.grounding,
+  };
+
+  const handleCopyProduct = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        formatProductShareText(productShareDetails),
+      );
+      showToast?.("已複製商品說明，可貼到聊天室", "success");
+    } catch {
+      showToast?.("無法複製商品說明，請確認瀏覽器的剪貼簿權限", "error");
+    }
+  };
+
   const handleShare = async () => {
     if (!result?.text || isSharing) return;
     setIsSharing(true);
     try {
-      const convertedPriceText =
-        convertedPrice !== null
-          ? `≈ ${formatCurrency(convertedPrice, targetCurrency)}`
-          : "";
       const outcome = await shareProductLookup({
-        text: result.text,
-        localPrice,
-        currencySource: sourceCurrency,
-        convertedPriceText,
-        grounding: result.grounding,
+        ...productShareDetails,
         imageDataUrls: result.compressedImages || images,
       });
       if (outcome.mode === "clipboard") {
@@ -556,7 +572,7 @@ export default function ProductLookupModal({
 
         {result?.text && (
           <div
-            className={`flex shrink-0 gap-2 border-t px-4 py-3 ${
+            className={`grid shrink-0 grid-cols-2 gap-2 border-t px-4 py-3 sm:grid-cols-4 ${
               isDarkMode ? "border-neutral-800" : "border-stone-200/70"
             }`}
           >
@@ -577,6 +593,18 @@ export default function ProductLookupModal({
                 <Share2 className="h-4 w-4" aria-hidden="true" />
               )}
               分享
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyProduct}
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all active:scale-[0.99] ${
+                isDarkMode
+                  ? "border-white/15 bg-white/10 text-neutral-100 hover:bg-white/15"
+                  : "border-stone-300 bg-stone-100 text-stone-700 hover:bg-stone-200"
+              }`}
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              複製商品說明
             </button>
             <button
               type="button"
