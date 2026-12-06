@@ -293,24 +293,29 @@ test("keeps preparation reminders and saved checklist progress in sync", async (
     'section[aria-labelledby="today-overview-heading"]',
   );
   const firstCheckbox = checklist.getByRole("checkbox").first();
-  const itemText = await firstCheckbox.locator("..").innerText();
-  await expect(
-    overview.getByText(itemText.trim(), { exact: true }),
-  ).toBeVisible();
+  // The overview repeats the item title, not the quantity/packing metadata.
+  const itemLabel = firstCheckbox.locator("..");
+  const itemText = (
+    await itemLabel.locator(".travel-checklist__text").innerText()
+  )
+    .split("\n")[0]
+    .trim();
+  const reminder = overview
+    .locator(".travel-today__needs")
+    .getByText(itemText, {
+      exact: true,
+    });
+  await expect(reminder).toBeVisible();
   const countBefore = await checklist.locator("p").first().innerText();
-  await firstCheckbox.locator("..").click();
-  await expect(
-    overview.getByText(itemText.trim(), { exact: true }),
-  ).toHaveCount(0);
+  await itemLabel.click();
+  await expect(reminder).toHaveCount(0);
   await expect(checklist.locator("p").first()).not.toHaveText(countBefore);
   await page.reload();
   await expect(
     page.getByRole("button", { name: "行程標題；連續點擊可開啟測試模式" }),
   ).toBeVisible();
   await expect(checklist.getByRole("checkbox").first()).toBeChecked();
-  await expect(
-    overview.getByText(itemText.trim(), { exact: true }),
-  ).toHaveCount(0);
+  await expect(reminder).toHaveCount(0);
 });
 
 test("orders homepage information for preparation, travel and review", async ({
@@ -396,8 +401,8 @@ test("keeps flight summaries visible while accommodation details are collapsed",
   expect(phoneLinks.length).toBeGreaterThan(0);
   expect(phoneLinks.every((href) => /^tel:\+?\d+$/.test(href))).toBe(true);
   if (EXPECTED_TRIP_ID === "2027_tohoku") {
-    await expect(flights.locator('a[href="tel:+81196931111"]')).toBeVisible();
-    await expect(flights).toContainText("岩手県岩手郡雫石町高倉温泉");
+    await expect(flights.locator('a[href="tel:+81196892288"]')).toBeVisible();
+    await expect(flights).toContainText("岩手県盛岡市繋字湯ノ舘74-2");
     await expect(flights).toContainText("+81-80-1009-7179");
   }
   await expand.click();

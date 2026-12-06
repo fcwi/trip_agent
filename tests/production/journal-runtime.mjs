@@ -62,6 +62,20 @@ async function newPage(dark, slow) {
   page.on("pageerror", (error) => errors.push(error.message));
   return { context, page, errors };
 }
+async function expectOfflineLock(page) {
+  const passwordInput = page.getByLabel("通關密碼");
+  await expect(passwordInput).toBeVisible();
+  // The password field can render before the initial session request settles.
+  // Keep the network offline until the real auth check finishes.
+  await expect(page.getByText("正在確認登入狀態，可先輸入密碼。")).toHaveCount(
+    0,
+  );
+  await expect(passwordInput).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "主要功能" })).toHaveCount(
+    0,
+  );
+}
+
 async function unlock(page, dark) {
   await page.getByLabel("通關密碼").fill(password);
   await page.getByLabel("在此裝置保持登入").check();
@@ -405,7 +419,7 @@ try {
           // A cold offline start must remain locked: no local flag bypasses
           // server authentication. Restore connectivity, authenticate, then
           // test offline use of the already-open application.
-          await expect(page.getByLabel("通關密碼")).toBeVisible();
+          await expectOfflineLock(page);
           await context.setOffline(false);
           await unlock(page, dark);
           await context.setOffline(true);
@@ -498,7 +512,7 @@ try {
             "離線保留測試",
           );
           await page.reload();
-          await expect(page.getByLabel("通關密碼")).toBeVisible();
+          await expectOfflineLock(page);
           await context.setOffline(false);
           await unlock(page, dark);
           await context.setOffline(true);
@@ -541,7 +555,10 @@ try {
                 exact: true,
               })
               .click();
-            await expect(page.getByLabel("通關密碼")).toBeVisible();
+            await expect(page).toHaveURL(
+              (url) => url.searchParams.get("trip") === destination.id,
+            );
+            await expectOfflineLock(page);
             await context.setOffline(false);
             await unlock(page, dark);
             await context.setOffline(true);
