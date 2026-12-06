@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { tripCatalog } from "../../src/config/tripCatalog.js";
+import { expectCoverArtwork } from "./artwork-helper.js";
 
 const trips = [
   {
@@ -114,10 +116,7 @@ test("automatically opens the ongoing or nearest future trip and falls back to t
     await page.getByRole("button", { name: "總覽", exact: true }).click();
     const trip = trips.find((item) => item.id === id);
     await expect(page.locator("#trip-cover-title")).toHaveText(trip.title);
-    await expect(page.locator(".travel-cover__drawing svg")).toHaveAttribute(
-      "data-artwork",
-      trip.art,
-    );
+    await expectCoverArtwork(page, trip.id);
   }
 });
 
@@ -140,10 +139,7 @@ test("switches three itineraries without logging out and keeps custom checklists
   ).toBeVisible();
   for (const trip of [trips[1], trips[2]]) {
     await switchTo(page, trip);
-    await expect(page.locator(".travel-cover__drawing svg")).toHaveAttribute(
-      "data-artwork",
-      trip.art,
-    );
+    await expectCoverArtwork(page, trip.id);
     await expect(
       page.getByText("東北專用清單項目", { exact: true }),
     ).toHaveCount(0);
@@ -207,7 +203,7 @@ test("trip chooser fits phones and landscape, contains focus, and restores the t
       await expect(page.locator("#root")).toHaveAttribute("inert", "");
       await page.keyboard.press("Shift+Tab");
       await expect(
-        dialog.getByRole("button", { name: `切換至${trips[2].name}` }),
+        dialog.getByRole("button", { name: `切換至${[...tripCatalog].sort((a, b) => b.startDate.localeCompare(a.startDate)).at(-1).title}`, exact: true }),
       ).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);

@@ -94,7 +94,7 @@ test("editorial day changes fade without moving content and navigation uses a si
       shadow: style.boxShadow,
     };
   });
-  expect(panelStyle.border).toBe("0px");
+  expect(panelStyle.border).toBe("1px");
   expect(panelStyle.radius).toBe("6px");
   const dock = await page
     .locator(".travel-dock")
@@ -104,9 +104,14 @@ test("editorial day changes fade without moving content and navigation uses a si
   expect(await currentNav.locator("svg").getAttribute("stroke-width")).toBe(
     "1.5",
   );
+  // The editorial redesign (src/styles/notebook.css) replaced the 4px dot with a
+  // 20px x 2px accent underline on the current navigation item.
   expect(
-    await currentNav.evaluate((el) => getComputedStyle(el, "::after").width),
-  ).toBe("4px");
+    await currentNav.evaluate((el) => {
+      const style = getComputedStyle(el, "::after");
+      return { width: style.width, height: style.height };
+    }),
+  ).toEqual({ width: "20px", height: "2px" });
   const days = page.locator(".travel-date-selector > button");
   const count = await days.count();
   expect(await days.nth(1).locator(".journal-date-label").innerText()).toBe(

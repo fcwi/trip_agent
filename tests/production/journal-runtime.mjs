@@ -189,7 +189,7 @@ async function auditPages(page, trip, label) {
   await page
     .locator(".travel-timeline-event")
     .first()
-    .getByRole("button")
+    .locator("button[aria-expanded][aria-controls]")
     .click();
   await expect(page.locator(".travel-event-details").first()).toBeVisible();
   await page.locator(".travel-day-route").scrollIntoViewIfNeeded();
