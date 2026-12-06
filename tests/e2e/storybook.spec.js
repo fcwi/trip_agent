@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { authenticate } from "./auth-fixture.js";
+import { expectCoverArtwork } from "./artwork-helper.js";
+import { getDailySceneId } from "../../src/components/Itinerary/artwork/dailySceneCatalog.js";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/*", (route) =>
@@ -21,9 +23,8 @@ test("each destination has real day/night artwork, warm surfaces and readable ty
     await expect(page.locator(".travel-cover")).toBeVisible();
     if ((await shell.getAttribute("data-theme")) === "dark")
       await page.getByRole("button", { name: "切換到亮色模式" }).click();
-    const art = page.locator(".travel-cover .journal-illustration");
-    await expect(art).toHaveAttribute("data-artwork-theme", "light");
-    await expect(art.locator("[data-night-sky]")).toHaveCount(0);
+    const art = page.locator(".travel-cover__image img");
+    await expectCoverArtwork(page, trip, "light");
     expect(
       await page
         .locator(".travel-header__title")
@@ -34,7 +35,7 @@ test("each destination has real day/night artwork, warm surfaces and readable ty
         .locator(".travel-section-heading h2")
         .first()
         .evaluate((el) => getComputedStyle(el).fontFamily),
-    ).toContain("Trip Journal");
+    ).toContain("Segoe UI"); // --font-rounded is the system sans in editorial.css
     expect(
       await page
         .locator(".journal-flight-ticket__route")
@@ -48,9 +49,8 @@ test("each destination has real day/night artwork, warm surfaces and readable ty
       ).toBe(width);
     }
     await page.getByRole("button", { name: "切換到深色模式" }).click();
-    await expect(shell).toHaveCSS("background-color", "rgb(26, 22, 20)");
-    await expect(art).toHaveAttribute("data-artwork-theme", "dark");
-    await expect(art.locator("[data-night-sky]")).toHaveCount(1);
+    await expect(shell).toHaveCSS("background-color", "rgb(23, 24, 28)");
+    await expectCoverArtwork(page, trip, "dark");
     const filters = await art.evaluate((el) => {
       const values = [];
       for (let current = el; current; current = current.parentElement)
@@ -62,20 +62,13 @@ test("each destination has real day/night artwork, warm surfaces and readable ty
         (value) => !value.includes("invert") && !value.includes("grayscale"),
       ),
     ).toBe(true);
-    const actualInk = await art
-      .locator(":scope > g")
-      .first()
-      .evaluate((el) => getComputedStyle(el).stroke);
-    expect(actualInk).toBe("rgb(33, 29, 34)");
     const footprints = page.locator(".travel-highlights li");
     for (const item of await footprints.all()) {
       await expect(item).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(item.locator(".journal-footprint-star")).toHaveCount(1);
     }
     await page.reload();
-    await expect(
-      page.locator(".travel-cover .journal-illustration"),
-    ).toHaveAttribute("data-artwork-theme", "dark");
+    await expectCoverArtwork(page, trip, "dark");
   }
 });
 
@@ -134,13 +127,16 @@ test("daily drawings remain prominent and illustrated stops keep usable controls
       await page.locator(".travel-date-selector > button").nth(day).click();
       await expect(page.locator(".travel-day-heading .travel-eyebrow")).toContainText(`Day ${day}`);
       const mainArt = page.locator(".journal-day-picture");
-      await expect(mainArt.locator("svg")).toBeVisible();
+      const image = mainArt.locator("img");
+      await expect(image).toBeVisible();
+      await expect(image).toHaveAttribute("src", new RegExp(`/artwork/(?:studies|covers)/${trip.split("_")[1]}-`));
+      await expect.poll(() => image.evaluate((el) => el.complete && el.naturalWidth > 0)).toBe(true);
       expect((await mainArt.boundingBox()).width).toBeGreaterThanOrEqual(128);
       const stopArt = page.locator(".journal-event-art .journal-day-stamp");
       await expect(stopArt).toHaveCount(1);
       await expect(stopArt).toHaveAttribute(
         "data-scene",
-        await mainArt.locator("svg").getAttribute("data-scene"),
+        getDailySceneId(trip, day - 1),
       );
     }
     await page.locator(".travel-date-selector > button").nth(2).click();

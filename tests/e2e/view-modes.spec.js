@@ -12,6 +12,22 @@ const blockExternalRequests = async (page) => {
   });
 };
 
+// The app starts in light or dark mode depending on the runner's local hour.
+async function setAppearance(page, theme) {
+  const shell = page.locator(".travel-shell");
+  const current = await shell.getAttribute("data-theme");
+  expect(["light", "dark"]).toContain(current);
+  if (current !== theme) {
+    await page
+      .getByRole("button", {
+        name: theme === "dark" ? "切換到深色模式" : "切換到亮色模式",
+        exact: true,
+      })
+      .click();
+  }
+  await expect(shell).toHaveAttribute("data-theme", theme);
+}
+
 test.describe("Standard, Senior & Kids View Modes", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -70,15 +86,18 @@ test.describe("Standard, Senior & Kids View Modes", () => {
 
     // Guides tab loads cleanly
     await page.getByRole("button", { name: /^指南/ }).click();
-    await expect(page.getByRole("heading", { name: "實用參考指南" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "實用參考指南" }),
+    ).toBeVisible();
 
     // Check horizontal overflow in light mode, then dark mode
+    await setAppearance(page, "light");
     const lightOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(lightOverflow).toBe(false);
 
-    await page.getByRole("button", { name: /切換到深色模式/ }).click();
+    await setAppearance(page, "dark");
     const darkOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
@@ -89,7 +108,7 @@ test.describe("Standard, Senior & Kids View Modes", () => {
     page,
   }) => {
     // Switch to dark mode first
-    await page.getByRole("button", { name: /切換到深色模式/ }).click();
+    await setAppearance(page, "dark");
     await expect(page.locator("html")).toHaveClass(/dark/);
 
     await page.getByRole("button", { name: "長輩／兒童模式" }).click();

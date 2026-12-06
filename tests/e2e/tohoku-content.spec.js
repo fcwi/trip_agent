@@ -80,7 +80,7 @@ test("Tohoku days distinguish unconfirmed suppliers and expose current destinati
   await page
     .locator(".travel-timeline-event")
     .filter({ hasText: "角館武家屋敷" })
-    .getByRole("button")
+    .locator("button[aria-expanded][aria-controls]")
     .click();
   await expect(page.locator(".travel-timeline")).toContainText("2026/11/30");
   await expect(
@@ -98,7 +98,7 @@ test("Tohoku days distinguish unconfirmed suppliers and expose current destinati
   await page
     .locator(".travel-timeline-event")
     .filter({ hasText: "猊鼻溪輕舟" })
-    .getByRole("button")
+    .locator("button[aria-expanded][aria-controls]")
     .click();
   await expect(page.locator(".travel-timeline")).toContainText(
     "通常約九十分鐘",
